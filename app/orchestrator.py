@@ -146,22 +146,27 @@ class Orchestrator:
         # 3. CHANGE INVESTIGATOR ------------------------------------------
         inc.emit("changes", "start", "Listing deploys around the incident start")
         deploys = T.deploys(max(onset - 1800, window_start), onset + 5)
-        prev = T.last_deploy_before(deploys[0]["ts"]) if deploys else T.last_deploy_before(onset)
-        changes = []
-        for d in deploys[-4:]:
-            info = T.commit_info(d["sha"])
-            changes.append({"sha": d["sha"], "short": d["short"], "deployed_at": d["ts"],
-                            "seconds_before_onset": round(onset - d["ts"], 1), "message": info["message"],
-                            "author": info["author"], "files": T.changed_files(d["sha"]), "diff": T.diff(d["sha"], 2500)})
-        # last healthy release = the release that was live before the newest deploy preceding the onset
-        if changes:
-            healthy_row = T.last_deploy_before(changes[-1]["deployed_at"])
-            healthy = healthy_row["sha"] if healthy_row else self.m.healthy_sha
-        else:
-            healthy = self.m.current
+        base_row = T.last_deploy_before(deploys[0]["ts"]) if deploys else None
+        base_sha = base_row["sha"] if base_row else (self.m.healthy_sha if deploys else self.m.current)
+        # every commit that went live in those deploys (a release can carry several commits)
+        changes, prev_sha = [], base_sha
+        for d in deploys:
+            try:
+                shas = self.m.git("rev-list", "--reverse", f"{prev_sha}..{d['sha']}").split()
+            except Exception:
+                shas = [d["sha"]]
+            for sha in shas[-8:]:
+                info = T.commit_info(sha)
+                changes.append({"sha": info["sha"], "short": info["sha"][:7], "deployed_at": d["ts"], "deploy": d["short"],
+                                "seconds_before_onset": round(onset - d["ts"], 1), "message": info["message"],
+                                "author": info["author"], "files": T.changed_files(sha), "diff": T.diff(sha, 2500)})
+            prev_sha = d["sha"]
+        changes = changes[-8:]
+        # last healthy release = what was live before these deploys; a bisect may narrow it down later
+        healthy = base_sha
         current = self.m.current
         inc.emit("changes", "done",
-                 (f"{len(changes)} deploy(s) in the 30 min before the incident: " +
+                 (f"{len(changes)} commit(s) in {len(deploys)} deploy(s) in the 30 min before the incident: " +
                   "; ".join(f'{c["short"]} "{c["message"]}" ({int(c["seconds_before_onset"])} s before)' for c in changes))
                  if changes else "No deploys in the 30 minutes before the incident.",
                  {"changes": changes, "last_healthy": healthy})
@@ -191,6 +196,29 @@ class Orchestrator:
             failing = T.failed_requests(onset, now + 1, 30)
         failing = [f for f in failing if f["trace_id"]][:30]
         regression = T.ok_requests(onset - 120, now + 1, 15)
+        bisect = None
+        if len(changes) >= 2 and failing:
+            # several commits went live: find the first one that breaks the failed requests
+            inc.emit("repro", "bisect", f"{len(changes)} commits could be the cause. Bisecting: replaying the {len(failing)} failed "
+                     f"requests on candidate releases to find the first bad commit")
+            bisect = self.verifier.bisect([base_sha] + [c["sha"] for c in changes], failing, latency_mode)
+            fb = bisect.get("first_bad")
+            labels = {base_sha: ("last deployed release", "")}
+            labels.update({c["sha"]: (c["message"], c["author"]) for c in changes})
+            rows = [{"short": p["sha"][:7], "message": labels.get(p["sha"], ("", ""))[0],
+                     "reproduced": p.get("reproduced"), "n": p.get("n"), "error": p.get("error")} for p in bisect.get("probes", [])]
+            if fb:
+                culprit_c = changes[fb - 1]
+                healthy = base_sha if fb == 1 else changes[fb - 2]["sha"]
+                bisect["culprit"] = culprit_c["sha"]
+                msg = (f'First bad commit: {culprit_c["short"]} "{culprit_c["message"]}" ({culprit_c["author"]}). '
+                       f'The release just before it ({healthy[:7]}) passes the same requests. '
+                       f'Replayed on {len(rows)} releases.')
+            elif bisect.get("external"):
+                msg = "The failed requests also fail on the release that was live before these deploys: not a code change."
+            else:
+                msg = "Bisect inconclusive: the failures do not reproduce on any candidate release."
+            inc.emit("repro", "bisect", msg, {"probes": rows})
         repro = self.verifier.verify(current, healthy, failing, [], None, latency_mode) if failing else {"replayed": 0}
         n = repro.get("replayed", 0)
         inc.emit("repro", "done",
@@ -204,6 +232,9 @@ class Orchestrator:
                     "deploys": [{k: c[k] for k in ("short", "message", "author", "seconds_before_onset", "files")} for c in changes],
                     "diffs": {c["short"]: c["diff"][:1800] for c in changes},
                     "code_at_frames": snippets, "replay": {k: repro.get(k) for k in ("replayed", "reproduced_on_current", "fail_on_previous_release")}}
+        if bisect and bisect.get("culprit"):
+            evidence["replay_bisect"] = {"first_bad_commit": bisect["culprit"][:7],
+                                         "note": "replaying the failed production requests on each candidate release: this is the first commit where they fail"}
 
         def offline_judge():
             hyps = []
@@ -221,9 +252,12 @@ class Orchestrator:
             # fails now, passes on the previous release (collateral timeouts on a starved CPU may not replay,
             # so "several reproduce and none fail on the previous release" also counts)
             differential = prev_fail < 0.2 and (repro_ratio > 0.5 or (repro.get("reproduced_on_current", 0) >= 2 and prev_fail == 0))
+            bis = (bisect or {}).get("culprit")
             for c in reversed(changes):
+                if bis and c["sha"] != bis:
+                    continue   # the bisect cleared this commit
                 touched = any(c["short"] in s["touched_by"] for s in snippets)
-                only_change = len(changes) == 1
+                only_change = len(changes) == 1 or c["sha"] == bis
                 hyps.append({"id": f"H{len(hyps) + 1}", "claim": f'Commit {c["short"]} "{c["message"]}" introduced the failure',
                              "kind": "code_change", "commit": c["sha"],
                              "evidence_for": [f'deployed {int(c["seconds_before_onset"])} s before onset'] +
@@ -232,6 +266,8 @@ class Orchestrator:
                              ([] if touched else ["it does not touch the failing stack frame"]),
                              "confidence": 0.85 if differential and (touched or only_change) else
                              0.75 if (touched or latency_mode) and prev_fail < 0.5 else 0.3})
+                if bis:
+                    hyps[-1]["evidence_for"].append(f"replay bisect: first commit where the failed requests fail ({len(changes)} candidates)")
                 if differential and only_change:
                     hyps[-1]["evidence_for"].append(
                         f"replay: {int(repro_ratio * 100)}% of failed requests fail on this release and pass on the previous one, and this is the only change between them")
@@ -265,6 +301,11 @@ class Orchestrator:
         # deterministic guard: a code fix is only attempted for a commit we actually deployed
         if chosen and chosen.get("kind") in ("code_change", "config"):
             match = next((c for c in changes if chosen.get("commit") and (c["sha"].startswith(chosen["commit"][:7]))), None)
+            bis = (bisect or {}).get("culprit")
+            if bis and (not match or match["sha"] != bis):
+                # replay evidence beats a model's pick: fix the commit the bisect identified
+                match = next(c for c in changes if c["sha"] == bis)
+                chosen["evidence_for"] = list(chosen.get("evidence_for") or []) + [f"replay bisect points to {match['short']}"]
             if not match:
                 match = changes[-1] if changes else None
             chosen["_change"] = match
