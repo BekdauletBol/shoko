@@ -176,7 +176,8 @@ let agents = [], incidentId = null, seen = 0, events = [], lastPhase = null, sta
 const SCEN = {pagination:"Pagination rewrite", coupon_none:"Coupon normalisation", field_rename:"API field rename",
   n_plus_one:"Order history N+1", float_money:"Discount rounding", config_key:"Settings rename",
   regex:"Search query validation", provider_outage:"Payment provider outage (no code change)",
-  prompt_injection:"Coupon crash + prompt injection in logs"};
+  prompt_injection:"Coupon crash + prompt injection in logs", release_train:"Release train: 3 commits, oldest is bad",
+  release_train_latency:"Release train: 3 commits, middle one is slow"};
 for (const [k,v] of Object.entries(SCEN)) $("#scenario").insertAdjacentHTML("beforeend", `<option value="${k}">${esc(v)}</option>`);
 
 async function api(path, opts={}) {
@@ -270,6 +271,8 @@ function detailsFor(id, e){
   if (id==="judge" && x.hypotheses) return x.hypotheses.map(h=>`<div class="hyp ${h.id===x.verdict?"chosen":""}"><h4>${esc(h.id)}${h.id===x.verdict?" (chosen)":""}: ${esc(h.claim)} <span class="chip">confidence ${Math.round((h.confidence||0)*100)}%</span></h4>
      <div class="cols"><div><span class="for">For</span><ul>${(h.evidence_for||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>
      <div><span class="against">Against</span><ul>${(h.evidence_against||[]).map(t=>`<li>${esc(t)}</li>`).join("")||"<li>none found</li>"}</ul></div></div></div>`).join("");
+  if (id==="repro" && x.probes?.length) return `<table><thead><tr><th>Release replayed (bisect)</th><th>Failed requests reproduced</th></tr></thead><tbody>${
+     x.probes.map(p=>`<tr><td><code>${esc(p.short)}</code> ${esc(p.message||"")}</td><td class="${p.error||p.reproduced>=Math.max(2,Math.ceil((p.n||0)/4))?"no":"ok"}">${p.error?esc("did not start"):`${p.reproduced}/${p.n}`}</td></tr>`).join("")}</tbody></table>`;
   if ((id==="verifier"||id==="repro") && x.samples?.length) return `<table><thead><tr><th>Request that failed in production</th><th>Production</th><th>Previous release</th><th>With fix</th></tr></thead><tbody>${
      x.samples.map(s=>`<tr><td><code>${esc(s.request)}</code></td><td>${esc(s.production)}</td><td>${esc(s.previous_release)}</td><td class="${s.match?"ok":"no"}">${esc(s.candidate)}</td></tr>`).join("")}</tbody></table>`;
   return "";
