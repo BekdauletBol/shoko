@@ -18,6 +18,22 @@ class LLMError(Exception):
     pass
 
 
+def _escape_lone_backslashes(text):
+    """Double every backslash that does not start a valid JSON escape."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt in '"\\/bfnrt':
+                out.append(text[i:i + 2]); i += 2; continue
+            if nxt == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", text[i + 2:i + 6] or ""):
+                out.append(text[i:i + 6]); i += 6; continue
+            out.append("\\\\"); i += 1; continue
+        out.append(c); i += 1
+    return "".join(out)
+
+
 def _extract_json(text):
     text = text.strip()
     if text.startswith("```"):
@@ -33,7 +49,7 @@ def _extract_json(text):
             return json.loads(body)
         except json.JSONDecodeError:
             # models often write regexes/code with lone backslashes (e.g. "\w") inside JSON strings
-            return json.loads(re.sub(r'\\(?![\\"/bfnrtu])', r"\\\\", body))
+            return json.loads(_escape_lone_backslashes(body), strict=False)
 
 
 def _gemini(system, user, key):
