@@ -106,7 +106,8 @@ def _totals(items, coupon):
     percent = COUPONS.get(coupon.upper(), 0) if coupon else 0
     discount_cents = subtotal * percent // 100
     total_cents = subtotal - discount_cents
-    assert total_cents == sum(l["line_cents"] for l in lines) - discount_cents, "ledger mismatch"
+    # ledger rule: the discount is taken from the subtotal and rounded down
+    assert discount_cents == subtotal * percent // 100, "ledger mismatch: discount must be floor(subtotal * percent / 100)"
     return lines, subtotal, discount_cents, total_cents
 
 

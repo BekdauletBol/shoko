@@ -61,9 +61,9 @@ SCENARIOS = {
         "edits": [(
             "shop.py",
             "    discount_cents = subtotal * percent // 100\n",
-            "    discount_cents = round(sum(l[\"line_cents\"] * percent / 100 for l in lines))\n    subtotal = round(sum(l[\"line_cents\"] * (1 - percent / 100) for l in lines)) + discount_cents\n",
+            "    discount_cents = sum(round(l[\"line_cents\"] * percent / 100) for l in lines)\n",
         )],
-        "traffic": {"coupon_share": 0.8},
+        "traffic": {"coupon_share": 0.85, "checkout_share": 0.3},
         "expected": {"kind": "code", "file": "shop.py"},
     },
     "config_key": {

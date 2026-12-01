@@ -67,7 +67,8 @@ class Tools:
             d[2].append(r["latency_ms"])
         for b in sorted(buckets):
             n, fail, lat = buckets[b]
-            if fail / n >= 0.15 or max(lat) > 600:
+            slow = sum(1 for x in lat if x > 600)
+            if (fail >= 2 and fail / n >= 0.15) or (slow >= 2 and slow / n >= 0.2):
                 # precise onset: the first bad request inside that bucket
                 for r in rows:
                     if int(r["ts"] // bucket) * bucket == b and (not r["client_ok"] or r["latency_ms"] > 600):
