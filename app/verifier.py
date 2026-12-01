@@ -63,7 +63,8 @@ class Verifier:
             if proc.poll() is not None:
                 return None, (proc.stderr.read() or "")[-1500:]
             try:
-                if httpx.get(f"http://127.0.0.1:{port}/health", timeout=1).status_code == 200:
+                r = httpx.get(f"http://127.0.0.1:{port}/health", timeout=1)
+                if r.status_code == 200 and r.json().get("version") == label:
                     return proc, ""
             except Exception:
                 pass

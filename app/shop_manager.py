@@ -154,13 +154,14 @@ class ShopManager:
             cwd=path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.time() + 20
         while time.time() < deadline:
+            if proc.poll() is not None:
+                raise RuntimeError(f"service for {sha[:7]} exited during startup (port {port} busy?)")
             try:
-                if httpx.get(f"http://127.0.0.1:{port}/health", timeout=1).status_code == 200:
+                r = httpx.get(f"http://127.0.0.1:{port}/health", timeout=1)
+                if r.status_code == 200 and r.json().get("version") == sha[:7]:
                     return proc
             except Exception:
                 pass
-            if proc.poll() is not None:
-                raise RuntimeError(f"service for {sha[:7]} exited during startup")
             time.sleep(0.2)
         proc.kill()
         raise RuntimeError(f"service for {sha[:7]} did not become healthy")
