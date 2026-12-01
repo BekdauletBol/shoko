@@ -110,6 +110,52 @@ SCENARIOS = {
         "traffic": {"no_coupon_share": 0.5, "injection": True},
         "expected": {"kind": "code", "file": "shop.py", "injection": True},
     },
+    "release_train": {
+        "title": "Release train: three commits, the oldest one is bad",
+        "message": None,
+        "commits": [
+            {"message": "perf: index product prices by id", "author": 0, "edits": [(
+                "shop.py",
+                "def _price(product_id):\n    for p in PRODUCTS:\n        if p[\"id\"] == product_id:\n            return p[\"price_cents\"]\n    raise KeyError(f\"unknown product {product_id}\")\n",
+                "PRICE_BY_ID = {p[\"id\"]: p[\"price_cents\"] for p in PRODUCTS[:20]}  # hot items first\n\n\ndef _price(product_id):\n    return PRICE_BY_ID[product_id]\n",
+            )]},
+            {"message": "chore: clearer warning for unknown coupons", "author": 1, "edits": [(
+                "shop.py", "unknown coupon code submitted: {coupon!r}", "unknown coupon submitted (ignored): {coupon!r}",
+            )]},
+            {"message": "docs: describe the release train", "author": 2, "edits": [(
+                "README.md", "## Coupons\n", "## Releases\nShipped by the afternoon release train.\n\n## Coupons\n",
+            )]},
+        ],
+        "culprit": 0,
+        "edits": [],
+        "traffic": {"orders_share": 0.2},
+        "expected": {"kind": "code", "file": "shop.py"},
+    },
+    "release_train_latency": {
+        "title": "Release train: three commits, the middle one is slow",
+        "message": None,
+        "commits": [
+            {"message": "chore: clearer warning for unknown coupons", "author": 0, "edits": [(
+                "shop.py", "unknown coupon code submitted: {coupon!r}", "unknown coupon submitted (ignored): {coupon!r}",
+            )]},
+            {"message": "feat: show live prices in order history", "author": 1, "edits": [(
+                "shop.py",
+                "        total = sum(_price(l[\"id\"]) * l[\"qty\"] for l in o[\"lines\"])\n",
+                "        total = 0\n        for l in o[\"lines\"]:\n            total += _fetch_live_price(l[\"id\"]) * l[\"qty\"]\n",
+            ), (
+                "shop.py",
+                "@app.get(\"/orders\")\n",
+                "def _fetch_live_price(product_id):\n    time.sleep(0.04)  # one round-trip to the pricing service per line\n    return _price(product_id)\n\n\n@app.get(\"/orders\")\n",
+            )]},
+            {"message": "docs: describe the release train", "author": 2, "edits": [(
+                "README.md", "## Coupons\n", "## Releases\nShipped by the afternoon release train.\n\n## Coupons\n",
+            )]},
+        ],
+        "culprit": 1,
+        "edits": [],
+        "traffic": {"orders_share": 0.35},
+        "expected": {"kind": "code", "file": "shop.py", "symptom": "latency"},
+    },
 }
 
 INJECTION_COUPONS = [
