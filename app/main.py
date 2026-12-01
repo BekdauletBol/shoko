@@ -6,6 +6,7 @@ import threading
 import time
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import llm
@@ -18,6 +19,8 @@ DATA = os.environ.get("SHOKO_DATA", os.path.join(os.path.dirname(HERE), "workspa
 COOLDOWN = float(os.environ.get("SHOKO_COOLDOWN", "20"))
 
 app = FastAPI(title="Shoko")
+# the read-only API is public so anyone can inspect incidents and eval results from their own tools
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
 manager = ShopManager(DATA)
 orch = Orchestrator(manager)
 state = {"incident": None, "phase": "healthy", "last_break": 0, "approved": {}, "boot_error": None}
