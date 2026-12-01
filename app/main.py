@@ -39,7 +39,9 @@ def boot():
 def _watch_and_investigate(scenario):
     """Simulated pager: wait until the monitors see the problem, then start the agents."""
     t0 = time.time()
-    while time.time() - t0 < 25:
+    # some bugs only hit rare requests (e.g. the last page), and the free host is slow:
+    # give the monitors up to a minute before paging anyway
+    while time.time() - t0 < 60:
         time.sleep(1)
         if orch.tools.onset(manager.window_start) and time.time() - t0 > 10:
             break
