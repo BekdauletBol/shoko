@@ -1,0 +1,160 @@
+"""Verifier: deterministic proof, no LLM involved.
+
+It starts three isolated copies of the service (current release, last healthy
+release, and the candidate fix) with telemetry switched off, replays the
+requests that failed in production against each, compares the answers, and
+runs the test suite on the candidate. A fix is accepted only if the replay
+shows it behaves like the last healthy release on every failed request.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+import httpx
+
+VOLATILE = {"order_ref", "trace_id"}
+
+
+def _normalise(data):
+    if isinstance(data, dict):
+        return {k: _normalise(v) for k, v in data.items() if k not in VOLATILE}
+    if isinstance(data, list):
+        return [_normalise(x) for x in data]
+    return data
+
+
+class Verifier:
+    def __init__(self, manager, base_port=9102):
+        self.m = manager
+        self.base_port = base_port
+        self.sandbox_root = os.path.join(manager.base, "sandbox")
+        os.makedirs(self.sandbox_root, exist_ok=True)
+
+    # ---------------------------------------------------------- sandboxes
+    def make_candidate(self, base_sha, files=None, revert_sha=None):
+        """Create an isolated worktree with the proposed change committed."""
+        path = os.path.join(self.sandbox_root, "cand-" + uuid.uuid4().hex[:8])
+        self.m.git("worktree", "add", "-q", "--detach", path, base_sha)
+        env = {"GIT_AUTHOR_NAME": "Shoko", "GIT_AUTHOR_EMAIL": "shoko@bot", "GIT_COMMITTER_NAME": "Shoko",
+               "GIT_COMMITTER_EMAIL": "shoko@bot"}
+        if revert_sha:
+            self.m.git("revert", "--no-edit", revert_sha, cwd=path, env=env)
+        for rel, content in (files or {}).items():
+            with open(os.path.join(path, rel), "w") as f:
+                f.write(content)
+        if files:
+            self.m.git("add", "-A", cwd=path)
+            self.m.git("commit", "-q", "-m", "shoko: proposed fix", cwd=path, env=env)
+        sha = self.m.git("rev-parse", "HEAD", cwd=path).strip()
+        diff = self.m.git("diff", "--unified=3", base_sha, sha, cwd=path)
+        return path, sha, diff
+
+    def _start(self, path, port, label):
+        env = dict(os.environ, SHOP_VERSION=label, SHOP_TELEMETRY="0", PROVIDER_STATE_FILE=self.m.provider_file)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "shop:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
+            cwd=path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                return None, (proc.stderr.read() or "")[-1500:]
+            try:
+                if httpx.get(f"http://127.0.0.1:{port}/health", timeout=1).status_code == 200:
+                    return proc, ""
+            except Exception:
+                pass
+            time.sleep(0.2)
+        proc.kill()
+        return None, "did not become healthy in 20s"
+
+    def _replay(self, port, reqs):
+        out = []
+        with httpx.Client() as c:
+            for r in reqs:
+                params = json.loads(r["query"]) if r.get("query") else None
+                body = json.loads(r["body"]) if r.get("body") else None
+                trace_id, status, latency, _, data = self.m.send(
+                    c, r["method"], r["path"], params, body, f"http://127.0.0.1:{port}", trace_id="replay")
+                ok, note = self.m.client_check(r["path"], status, data)
+                out.append({"status": status, "latency_ms": round(latency, 1), "ok": ok, "note": note,
+                            "body": _normalise(data)})
+        return out
+
+    def run_tests(self, path):
+        t0 = time.time()
+        env = dict(os.environ, SHOP_TELEMETRY="0")
+        try:
+            p = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"], cwd=path, env=env,
+                               capture_output=True, text=True, timeout=120)
+            tail = (p.stdout + p.stderr).strip().splitlines()[-1:] or [""]
+            return {"passed": p.returncode == 0, "summary": tail[0], "seconds": round(time.time() - t0, 1)}
+        except subprocess.TimeoutExpired:
+            return {"passed": False, "summary": "tests timed out", "seconds": 120}
+
+    # ---------------------------------------------------------- main
+    def verify(self, current_sha, healthy_sha, failing, regression, candidate_path=None, latency_mode=False):
+        """Replay `failing` (+ `regression` sample of previously successful requests)."""
+        report = {"replayed": len(failing), "regression_checked": len(regression)}
+        procs = []
+        try:
+            cur_path = self.m.worktree(current_sha)
+            healthy_path = self.m.worktree(healthy_sha)
+            p_cur, err1 = self._start(cur_path, self.base_port + 2, current_sha[:7])
+            p_ok, err2 = self._start(healthy_path, self.base_port + 1, healthy_sha[:7])
+            procs += [p for p in (p_cur, p_ok) if p]
+            if not (p_cur and p_ok):
+                report["error"] = f"sandbox start failed: {err1 or err2}"
+                return report
+            cur = self._replay(self.base_port + 2, failing)
+            base = self._replay(self.base_port + 1, failing)
+            report["reproduced_on_current"] = sum(1 for r in cur if not r["ok"]) if not latency_mode else \
+                sum(1 for r, b in zip(cur, base) if r["latency_ms"] > max(2 * b["latency_ms"], b["latency_ms"] + 150))
+            report["fail_on_previous_release"] = sum(1 for r in base if not r["ok"] and r["status"] >= 500)
+            report["samples"] = []
+            if candidate_path:
+                p_cand, err3 = self._start(candidate_path, self.base_port, "candidate")
+                if not p_cand:
+                    report["error"] = f"candidate failed to start: {err3}"
+                    report["passed"] = False
+                    return report
+                procs.append(p_cand)
+                cand = self._replay(self.base_port, failing)
+                matches = 0
+                for i, (c, b, r) in enumerate(zip(cand, base, failing)):
+                    same = c["status"] == b["status"] and c["body"] == b["body"]
+                    fast = c["latency_ms"] <= max(2 * b["latency_ms"], b["latency_ms"] + 150)
+                    good = same and fast
+                    matches += good
+                    if len(report["samples"]) < 6:
+                        report["samples"].append({
+                            "request": f'{r["method"]} {r["path"]} {r.get("query") or ""}{(" " + r["body"][:80]) if r.get("body") else ""}',
+                            "production": f'{cur[i]["status"]} {cur[i]["note"] or ""} {cur[i]["latency_ms"]}ms',
+                            "previous_release": f'{b["status"]} {b["latency_ms"]}ms',
+                            "candidate": f'{c["status"]} {c["latency_ms"]}ms', "match": good})
+                report["candidate_matches"] = matches
+                reg_c = self._replay(self.base_port, regression)
+                reg_b = self._replay(self.base_port + 1, regression)
+                report["regression_matches"] = sum(1 for c, b in zip(reg_c, reg_b)
+                                                   if c["status"] == b["status"] and c["body"] == b["body"])
+                report["tests"] = self.run_tests(candidate_path)
+                report["passed"] = (matches == len(failing) and report["regression_matches"] == len(regression)
+                                    and report["tests"]["passed"] and len(failing) > 0)
+            return report
+        finally:
+            for p in procs:
+                p.terminate()
+            for p in procs:
+                try:
+                    p.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+
+    def cleanup(self, path):
+        try:
+            self.m.git("worktree", "remove", "--force", path)
+        except Exception:
+            shutil.rmtree(path, ignore_errors=True)

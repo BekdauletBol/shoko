@@ -45,7 +45,9 @@ async def telemetry(request: Request, call_next):
         response = await call_next(request)
         status = response.status_code
     except Exception as exc:  # unhandled error -> 500
-        _log("ERROR", f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}", trace_id)
+        frames = [f for f in traceback.extract_tb(exc.__traceback__) if "site-packages" not in f.filename]
+        tb = "".join(traceback.format_list(frames))
+        _log("ERROR", f"{type(exc).__name__}: {exc}\nTraceback (most recent call last, app frames only):\n{tb}", trace_id)
         response = JSONResponse({"error": "internal_error", "trace_id": trace_id}, status_code=500)
         status = 500
     latency_ms = (time.perf_counter() - started) * 1000

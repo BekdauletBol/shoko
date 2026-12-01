@@ -69,6 +69,8 @@ class ShopManager:
         self.db = os.path.join(self.base, "telemetry.db")
         self.provider_file = os.path.join(self.base, "provider_state")
         self.prod_port = prod_port
+        self.ports = (prod_port, prod_port + 10)
+        self.active_port = None
         self.proc = None
         self.current = None
         self.healthy_sha = None
@@ -77,6 +79,7 @@ class ShopManager:
         self._traffic_on = False
         self.rps = float(os.environ.get("SHOKO_RPS", "5"))
         self.active_scenario = None
+        self.window_start = time.time()
 
     # ------------------------------------------------------------- setup
     def setup(self):
@@ -164,17 +167,17 @@ class ShopManager:
 
     def deploy(self, sha):
         with self.lock:
-            new = self.start_service(sha, self.prod_port + 10)  # warm up on a side port
-            new.terminate()
-            new.wait(timeout=10)
-            if self.proc:
-                self.proc.terminate()
+            # blue/green: start the new release on the idle port, switch traffic, then stop the old one
+            port = self.ports[1] if self.active_port == self.ports[0] else self.ports[0]
+            new = self.start_service(sha, port)
+            old = self.proc
+            self.proc, self.active_port, self.current = new, port, sha
+            if old:
+                old.terminate()
                 try:
-                    self.proc.wait(timeout=10)
+                    old.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    self.proc.kill()
-            self.proc = self.start_service(sha, self.prod_port)
-            self.current = sha
+                    old.kill()
             msg = self.git("log", "-1", "--format=%s", sha).strip()
             author = self.git("log", "-1", "--format=%an", sha).strip()
             con = sqlite3.connect(self.db)
@@ -198,6 +201,7 @@ class ShopManager:
     def trigger(self, name):
         sc = SCENARIOS[name]
         self.reset()
+        self.window_start = time.time()
         branch = f"release-{uuid.uuid4().hex[:6]}"
         self.git("checkout", "-q", "-b", branch, self.healthy_sha)
         now = time.time()
@@ -262,6 +266,8 @@ class ShopManager:
     @staticmethod
     def client_check(path, status, data):
         """What the shop's own web client expects (a broken contract counts as a failure)."""
+        if status == 400 and isinstance(data, dict) and data.get("error") == "bad_query":
+            return True, ""  # rejecting invalid input is correct behaviour
         if status >= 400:
             return False, f"http {status}"
         if path == "/cart" and "total_cents" not in (data or {}):
@@ -289,11 +295,11 @@ class ShopManager:
     def _traffic_loop(self):
         rnd = random.Random(42)
         client = httpx.Client()
-        base = f"http://127.0.0.1:{self.prod_port}"
         last_prune = 0
         while self._traffic_on:
             t0 = time.time()
             method, path, params, body = self.make_request(rnd, self.profile)
+            base = f"http://127.0.0.1:{self.active_port}"
             trace_id, status, latency, version, data = self.send(client, method, path, params, body, base)
             ok, note = self.client_check(path, status, data)
             try:
