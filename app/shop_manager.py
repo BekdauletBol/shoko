@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS server_requests(ts REAL, trace_id TEXT, version TEXT,
 CREATE TABLE IF NOT EXISTS logs(ts REAL, level TEXT, version TEXT, trace_id TEXT, message TEXT);
 CREATE TABLE IF NOT EXISTS client_requests(ts REAL, trace_id TEXT, method TEXT, path TEXT, query TEXT, body TEXT, status INT, latency_ms REAL, client_ok INT, version TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS deploys(ts REAL, sha TEXT, short TEXT, message TEXT, author TEXT);
+CREATE TABLE IF NOT EXISTS deploy_windows(t_start REAL, t_end REAL);
 CREATE INDEX IF NOT EXISTS i_sr_ts ON server_requests(ts);
 CREATE INDEX IF NOT EXISTS i_cr_ts ON client_requests(ts);
 CREATE INDEX IF NOT EXISTS i_logs_ts ON logs(ts);
@@ -172,6 +173,7 @@ class ShopManager:
         with self.lock:
             # blue/green: start the new release on the idle port, switch traffic, then stop the old one
             port = self.ports[1] if self.active_port == self.ports[0] else self.ports[0]
+            t_start = time.time()
             new = self.start_service(sha, port)
             old = self.proc
             self.proc, self.active_port, self.current = new, port, sha
@@ -186,6 +188,9 @@ class ShopManager:
             author = self.git("log", "-1", "--format=%an", sha).strip()
             con = sqlite3.connect(self.db)
             con.execute("INSERT INTO deploys VALUES (?,?,?,?,?)", (switched_at, sha, sha[:7], msg, author))
+            # the switch itself is a maintenance window: on a tiny CPU, booting the new
+            # release starves the old one, which must not look like the incident
+            con.execute("INSERT INTO deploy_windows VALUES (?,?)", (t_start, time.time() + 0.5))
             con.commit()
             con.close()
 
