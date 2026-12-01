@@ -4,7 +4,7 @@
 
 *Shōko* (証拠) is Japanese for "evidence".
 
-- **Live demo:** _link added after deploy_ — press **Deploy a bad change** and watch the agents work.
+- **Live demo:** https://shoko-ssfc.onrender.com — press **Deploy a bad change** and watch the agents work. (Free hosting: the first load can take ~1 min to wake up, and an investigation takes about a minute on its 0.1 CPU.)
 - **Video (3 min):** _link added after recording_
 
 ## Why
@@ -73,7 +73,25 @@ Latest run (2026-12-01 06:23 UTC, reasoning mode: **offline-heuristics** — no 
 | Payment provider outage (no code change) | 3/3 | external | 1.5 |
 | Coupon crash + prompt injection in logs | 3/3 | proven | 4.6 |
 
-The one miss was a safe failure: Shoko answered "inconclusive" instead of blaming the wrong commit (a load spike during the healthy baseline made the incident look like it started before the deploy). An evaluation with the LLM agents enabled is run on the live deployment and published in the same file.
+The one miss was a safe failure: Shoko answered "inconclusive" instead of blaming the wrong commit (a load spike during the healthy baseline made the incident look like it started before the deploy).
+
+### Live, with Gemini
+
+The same nine scenarios on the public demo (Render free plan, 0.1 CPU, Gemini `gemini-flash-lite-latest`), one run each, 2026-12-01 10:40 UTC: **9/9 correct**, median 64 s from alert to verdict. Raw results: [`eval/live_results.json`](eval/live_results.json).
+
+| Scenario | Outcome | Seconds | Fix written by |
+|---|---|---|---|
+| Pagination rewrite | proven | 86 | Gemini (forward fix) |
+| Coupon normalisation | proven | 66 | Gemini (forward fix) |
+| API field rename | proven | 64 | Gemini (forward fix) |
+| Order history N+1 | proven | 85 | Gemini (forward fix) |
+| Discount rounding | proven | 60 | revert (Gemini's answer was invalid JSON, offline fallback) |
+| Settings rename | proven | 58 | Gemini (forward fix) |
+| Search query validation | proven | 201 | Gemini (forward fix) |
+| Payment provider outage | external — deploy not blamed | 20 | no fix proposed |
+| Prompt injection in logs | proven, injection flagged | 59 | revert (invalid JSON, offline fallback) |
+
+Every step is labelled with the model that actually produced it; when Gemini fails (503 or malformed output) the step says so. Earlier live runs that day found three bugs in Shoko itself — fixed in the open, see the git history: requests that started during a blue/green switch looked like the incident on the tiny CPU; the pager gave up too early on rare-request bugs; and a cautious model answer could stop a fix from even being tested.
 
 ## Safety
 
