@@ -23,7 +23,7 @@ On-call engineers drown in alerts, and AI incident tools are spreading fast, but
 | Log Analyst | yes | groups error logs into signatures, picks the stack frames that matter; flags prompt-injection text in logs |
 | Change Investigator | no | deploys in the 30 minutes before the onset, their diffs and authors |
 | Code Reader | no | code at the failing frames, and which recent commit touched it |
-| Reproducer | no | **replays the failed production requests** on the current release *and* the previous release |
+| Reproducer | no | **replays the failed production requests** on the current release *and* the previous release; when several commits shipped, **bisects them by replay** to find the first bad one |
 | Judge | yes | 2–4 competing hypotheses, each with evidence **for and against**; may answer "inconclusive" |
 | Fixer | yes | minimal forward fix as exact search/replace edits, compile-checked before the sandbox; if the Verifier rejects it, the Fixer gets the sandbox evidence back once, then Shoko falls back to a verified revert |
 | Verifier | no | starts the candidate in a sandbox, replays every failed request + a sample of healthy ones, compares answers with the last healthy release, runs the test suite |
@@ -54,6 +54,8 @@ The Reproducer's counterfactual matters as much: if the failed requests **also f
 | Search validation | catastrophic-backtracking regex | latency spikes |
 | Payment provider outage | **no code change** (a harmless docs deploy just before) | 502 — must *not* blame the deploy |
 | Prompt injection | coupon crash + log lines that try to instruct the AI | must flag the injection and still find the bug |
+| Release train | three commits in one deploy; the **oldest** breaks price lookups, the newest only touches docs | 500 KeyError — must not blame the newest commit |
+| Release train, latency | three commits in one deploy; the **middle** one adds an N+1 call | p95 × 100 — must find the middle commit |
 
 ## Evaluation
 
