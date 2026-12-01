@@ -68,6 +68,10 @@ class Tools:
         for b in sorted(buckets):
             n, fail, lat = buckets[b]
             if fail / n >= 0.15 or max(lat) > 600:
+                # precise onset: the first bad request inside that bucket
+                for r in rows:
+                    if int(r["ts"] // bucket) * bucket == b and (not r["client_ok"] or r["latency_ms"] > 600):
+                        return r["ts"]
                 return b
         return None
 

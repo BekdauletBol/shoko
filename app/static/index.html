@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoko — AI on-call that proves its fixes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F3F5F7; --sheet:#FFFFFF; --ink:#1D2433; --ink-2:#5B6577; --line:#D3DAE2;
+  --shu:#C8332B; --matcha:#4E7A4C; --indigo:#2F4A7A; --amber:#B7791F;
+  --serif:"Shippori Mincho",serif; --sans:"Zen Kaku Gothic New",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--sans)}
+a{color:var(--indigo)}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;min-height:100vh}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}}
+
+/* left: the live service */
+.live{padding:32px 32px 40px;border-right:1px solid var(--line);position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+@media (max-width:900px){.live{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}
+.mark{display:flex;align-items:baseline;gap:14px;margin:0 0 4px}
+.mark h1{font:800 44px/1 var(--serif);margin:0;letter-spacing:.01em}
+.mark span{font:600 22px/1 var(--serif);color:var(--shu)}
+.tag{margin:0 0 28px;color:var(--ink-2);max-width:38ch}
+.svc{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:18px 18px 14px}
+.svc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.svc-name{font-weight:700}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--matcha);margin-right:8px;vertical-align:1px}
+.dot.bad{background:var(--shu)} .dot.warn{background:var(--amber)}
+.ver{font:13px var(--mono);color:var(--ink-2)}
+.status-line{margin:8px 0 10px;color:var(--ink-2);min-height:1.6em}
+canvas{width:100%;height:150px;display:block}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink-2);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:4px;margin-right:6px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.btn{border:0;border-radius:8px;padding:12px 18px;font-weight:700}
+.btn-break{background:var(--ink);color:#fff}
+.btn-break:hover{background:#2A3550}
+.btn-quiet{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink)}
+.hint{font-size:13px;color:var(--ink-2);margin:0 0 22px}
+h2{font:700 16px/1.3 var(--sans);margin:26px 0 10px}
+.deploys{list-style:none;margin:0;padding:0;font-size:14px}
+.deploys li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.deploys code{font:12.5px var(--mono);color:var(--indigo)}
+.deploys small{display:block;color:var(--ink-2)}
+.llm{font-size:13px;color:var(--ink-2);margin-top:22px}
+
+/* right: the case file */
+.case{padding:32px clamp(20px,4vw,56px) 80px;max-width:980px}
+.case-empty h2{font:800 30px/1.25 var(--serif);margin:8px 0 12px}
+.case-empty p{max-width:62ch;color:var(--ink-2)}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px}
+@media (max-width:700px){.how{grid-template-columns:1fr}}
+.how div{border-top:2px solid var(--ink);padding-top:10px}
+.how b{display:block;margin-bottom:4px}
+.how p{margin:0;font-size:14px}
+.case-title{font:800 28px/1.25 var(--serif);margin:6px 0 4px}
+.case-sub{color:var(--ink-2);margin:0 0 22px}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps>li{position:relative;padding:0 0 22px 46px;counter-increment:s}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;
+  border:1.5px solid var(--ink);display:grid;place-items:center;font:600 13px var(--sans);background:var(--paper)}
+ol.steps>li::after{content:"";position:absolute;left:15px;top:32px;bottom:2px;width:1.5px;background:var(--line)}
+ol.steps>li:last-child::after{display:none}
+ol.steps>li.running::before{border-color:var(--indigo);color:var(--indigo);animation:pulse 1.2s infinite}
+ol.steps>li.done::before{background:var(--ink);color:#fff}
+ol.steps>li.failed::before{background:var(--shu);border-color:var(--shu);color:#fff}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(47,74,122,.15)}}
+@media (prefers-reduced-motion:reduce){ol.steps>li.running::before{animation:none}}
+.step-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.step-h b{font-size:16px}
+.chip{font-size:12px;padding:1px 8px;border-radius:20px;border:1px solid var(--line);color:var(--ink-2)}
+.chip.ai{border-color:var(--indigo);color:var(--indigo)}
+.step-msg{margin:4px 0 0}
+.sec{margin:8px 0 0;padding:10px 12px;border-left:3px solid var(--shu);background:#FBEDEC;font-size:14px}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--indigo);font-size:14px}
+pre{font:12.5px/1.5 var(--mono);background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:340px;white-space:pre}
+.hyp{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:12px 14px;margin-top:10px}
+.hyp.chosen{border-color:var(--ink);border-width:1.5px}
+.hyp h4{margin:0 0 6px;font-size:15px}
+.hyp .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}
+@media (max-width:700px){.hyp .cols{grid-template-columns:1fr}}
+.hyp ul{margin:2px 0 0;padding-left:18px}
+.for{color:var(--matcha);font-weight:700} .against{color:var(--shu);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:8px;background:var(--sheet)}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--ink-2)}
+td.ok{color:var(--matcha);font-weight:700} td.no{color:var(--shu);font-weight:700}
+td code{font:12px var(--mono)}
+
+/* the verdict and the seal: the one loud thing on the page */
+.verdict{position:relative;margin-top:10px;background:var(--sheet);border:1.5px solid var(--ink);border-radius:10px;padding:22px 22px 20px}
+.verdict h3{font:800 24px/1.3 var(--serif);margin:0 0 6px;max-width:30ch}
+.verdict p{margin:0 0 6px;max-width:60ch}
+.seal{position:absolute;right:20px;top:-26px;width:112px;height:112px;border-radius:50%;border:4px solid var(--shu);color:var(--shu);
+  display:grid;place-items:center;text-align:center;transform:rotate(-12deg);background:rgba(255,255,255,.85);
+  font:800 30px/1 var(--serif);letter-spacing:.04em}
+.seal small{display:block;font:700 11px/1 var(--sans);letter-spacing:.12em;margin-top:4px}
+.seal.stamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1) both}
+.seal.grey{border-color:var(--ink-2);color:var(--ink-2)}
+@keyframes stamp{0%{transform:rotate(-12deg) scale(2.4);opacity:0}100%{transform:rotate(-12deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.seal.stamp{animation:none}}
+@media (max-width:700px){.seal{position:static;margin:0 0 12px auto;transform:rotate(-8deg)}}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0;font-size:14px;color:var(--ink-2)}
+.facts b{color:var(--ink);font-size:18px;display:block}
+.approve{background:var(--matcha);color:#fff}
+.err{color:var(--shu);font-size:14px;min-height:1.4em}
+.foot{margin-top:40px;font-size:13px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="live" aria-label="Live service">
+    <div class="mark"><h1>Shoko</h1><span lang="ja">証拠</span></div>
+    <p class="tag">AI on-call that doesn't ask you to trust it: it finds the change that broke production and proves the fix by replaying the requests that failed.</p>
+
+    <div class="svc">
+      <div class="svc-head">
+        <div class="svc-name"><span class="dot" id="dot"></span>ShopLite (live demo shop)</div>
+        <div class="ver" id="ver">—</div>
+      </div>
+      <p class="status-line" id="statusLine">Starting the shop…</p>
+      <canvas id="chart" width="600" height="150" aria-label="Failure rate and p95 latency, last 3 minutes" role="img"></canvas>
+      <div class="legend"><span><i style="background:var(--shu)"></i>failed requests</span><span><i style="background:var(--indigo)"></i>p95 latency</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-break" id="breakBtn">Deploy a bad change</button>
+      <select id="scenario" aria-label="Which change to deploy">
+        <option value="">Random change</option>
+      </select>
+      <button class="btn btn-quiet" id="resetBtn">Restore healthy release</button>
+    </div>
+    <p class="hint">Shoko isn't told which change you picked. It only sees what an on-call engineer would: metrics, logs, deploys and git.</p>
+    <p class="err" id="err" role="status"></p>
+
+    <h2>Recent deploys</h2>
+    <ul class="deploys" id="deploys"></ul>
+    <p class="llm" id="llm"></p>
+  </section>
+
+  <main class="case" id="case" aria-live="polite">
+    <div class="case-empty" id="empty">
+      <h2>No incident open.</h2>
+      <p>Press “Deploy a bad change”. A real commit goes to the live shop, real traffic starts failing, and eight agents investigate in front of you. Nothing is proposed until the Verifier proves it on the requests that actually failed.</p>
+      <div class="how">
+        <div><b>Investigate</b><p>Triage, logs, deploys and the failing code are read with read-only tools.</p></div>
+        <div><b>Doubt</b><p>The Judge weighs evidence for and against each hypothesis, and may answer “not proven”.</p></div>
+        <div><b>Prove</b><p>The fix is replayed against the failed requests and the tests before a human sees it.</p></div>
+      </div>
+    </div>
+    <div id="file" hidden>
+      <h2 class="case-title" id="caseTitle"></h2>
+      <p class="case-sub" id="caseSub"></p>
+      <ol class="steps" id="steps"></ol>
+      <div id="verdictBox"></div>
+    </div>
+    <p class="foot">Open source · <a href="https://github.com/BekdauletBol/shoko">GitHub</a> · <a href="/api/eval">evaluation results</a></p>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let agents = [], incidentId = null, seen = 0, events = [], lastPhase = null, stamped = false;
+
+const SCEN = {pagination:"Pagination rewrite", coupon_none:"Coupon normalisation", field_rename:"API field rename",
+  n_plus_one:"Order history N+1", float_money:"Discount rounding", config_key:"Settings rename",
+  regex:"Search query validation", provider_outage:"Payment provider outage (no code change)",
+  prompt_injection:"Coupon crash + prompt injection in logs"};
+for (const [k,v] of Object.entries(SCEN)) $("#scenario").insertAdjacentHTML("beforeend", `<option value="${k}">${esc(v)}</option>`);
+
+async function api(path, opts={}) {
+  const r = await fetch(path, {headers:{"content-type":"application/json"}, ...opts});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+
+$("#breakBtn").onclick = async () => {
+  $("#err").textContent = "";
+  try {
+    const r = await api("/api/break", {method:"POST", body: JSON.stringify({scenario: $("#scenario").value || null})});
+    $("#statusLine").textContent = `Deployed ${r.deployed}. Waiting for the monitors to notice…`;
+    resetCase();
+  } catch(e) { $("#err").textContent = e.message; }
+};
+$("#resetBtn").onclick = async () => {
+  $("#err").textContent = "";
+  try { await api("/api/reset", {method:"POST"}); resetCase(true); } catch(e) { $("#err").textContent = e.message; }
+};
+
+function resetCase(showEmpty){
+  incidentId = null; seen = 0; events = []; stamped = false;
+  $("#steps").innerHTML = ""; $("#verdictBox").innerHTML = "";
+  $("#file").hidden = !!showEmpty; $("#empty").hidden = !showEmpty;
+  if (!showEmpty){ $("#caseTitle").textContent = "Something just broke."; $("#caseSub").textContent = "Waiting for the alert. The agents start as soon as the monitors confirm the incident."; }
+}
+
+async function pollStatus(){
+  try {
+    const s = await api("/api/status");
+    agents = s.agents;
+    $("#ver").textContent = s.version ? "release " + s.version : "";
+    $("#llm").textContent = "Reasoning model: " + s.llm.join(" → ") + (s.llm[0]==="offline-heuristics" ? " (no API key configured)" : " (fails over in this order)");
+    $("#deploys").innerHTML = (s.deploys||[]).map(d => `<li><code>${esc(d.short)}</code><div>${esc(d.message)}<small>${esc(d.author)} · ${new Date(d.ts*1000).toLocaleTimeString()}</small></div></li>`).join("");
+    const busy = s.phase==="breaking"||s.phase==="investigating";
+    $("#breakBtn").disabled = busy || s.cooldown>0;
+    $("#breakBtn").textContent = s.cooldown>0 && !busy ? `Deploy a bad change (${s.cooldown}s)` : "Deploy a bad change";
+    $("#resetBtn").disabled = busy;
+    if (s.boot_error) $("#err").textContent = "Startup problem: " + s.boot_error;
+    if (s.incident && s.incident !== incidentId){ incidentId = s.incident; seen = 0; events = []; $("#steps").innerHTML=""; $("#verdictBox").innerHTML=""; $("#file").hidden=false; $("#empty").hidden=true; }
+    if (s.phase==="breaking" && !incidentId && $("#file").hidden){ resetCase(); }
+    lastPhase = s.phase;
+  } catch(e) {}
+}
+
+async function pollIncident(){
+  if (!incidentId) return;
+  try {
+    const d = await api(`/api/incidents/${incidentId}?since=${seen}`);
+    seen += d.events.length; events.push(...d.events);
+    renderCase(d);
+  } catch(e) {}
+}
+
+function agentName(id){ return (agents.find(a=>a.id===id)||{}).name || id; }
+function usesLLM(id){ return (agents.find(a=>a.id===id)||{}).llm; }
+
+function renderCase(d){
+  $("#caseTitle").textContent = d.status==="running" ? "Investigating." : (d.result?.status==="proven" ? "Cause found and fix proven." :
+     d.result?.status==="external" ? "Not caused by a deploy." : d.result?.status==="no_incident" ? "Nothing is failing." : "Not proven. Handing over to a human.");
+  $("#caseSub").textContent = `Case ${d.id} · ${d.tokens ? d.tokens.toLocaleString()+" tokens" : "no LLM tokens"} · started ${new Date(d.created*1000).toLocaleTimeString()}`;
+  const byAgent = {};
+  for (const e of events){ if (e.agent==="system"||e.agent==="human") continue; (byAgent[e.agent] ||= []).push(e); }
+  const order = agents.map(a=>a.id).filter(id => byAgent[id]);
+  $("#steps").innerHTML = order.map(id => stepHTML(id, byAgent[id], d.status)).join("");
+  if (d.status!=="running") renderVerdict(d);
+}
+
+function stepHTML(id, evs, incStatus){
+  const last = evs[evs.length-1];
+  const finished = evs.some(e=>["done","pass","fail"].includes(e.kind));
+  let cls = finished ? "done" : "running";
+  if (id==="verifier" && evs.some(e=>e.kind==="fail") && !evs.some(e=>e.kind==="pass")) cls = "failed";
+  if (!finished && incStatus!=="running") cls = "done";
+  const model = evs.map(e=>e.model).filter(Boolean).pop();
+  let body = evs.filter(e=>e.kind!=="start").map(e => {
+    if (e.kind==="security") return `<div class="sec"><b>Prompt injection blocked.</b> ${esc(e.message)}<details><summary>What it said</summary><pre>${esc(JSON.stringify(e.data,null,1))}</pre></details></div>`;
+    return `<p class="step-msg">${esc(e.message)}</p>` + detailsFor(id, e);
+  }).join("");
+  if (!finished) body += `<p class="step-msg" style="color:var(--ink-2)">${esc(last.message)}…</p>`;
+  return `<li class="${cls}"><div class="step-h"><b>${esc(agentName(id))}</b>${usesLLM(id)?`<span class="chip ai">${esc(model||"LLM")}</span>`:`<span class="chip">tools only, no LLM</span>`}</div>${body}</li>`;
+}
+
+function detailsFor(id, e){
+  const x = e.data; if (!x) return "";
+  if (id==="changes" && x.changes?.length) return x.changes.map(c=>`<details><summary>${esc(c.short)} — ${esc(c.message)} (${esc(c.author)})</summary><pre>${esc(c.diff)}</pre></details>`).join("");
+  if (id==="code" && x.snippets?.length) return x.snippets.map(s=>`<details><summary>${esc(s.file)}:${s.line}</summary><pre>${esc(s.code)}</pre></details>`).join("");
+  if (id==="logs") return `<details><summary>Evidence</summary><pre>${esc((x.evidence||[]).join("\n"))}</pre></details>`;
+  if (id==="judge" && x.hypotheses) return x.hypotheses.map(h=>`<div class="hyp ${h.id===x.verdict?"chosen":""}"><h4>${esc(h.id)}${h.id===x.verdict?" (chosen)":""}: ${esc(h.claim)} <span class="chip">confidence ${Math.round((h.confidence||0)*100)}%</span></h4>
+     <div class="cols"><div><span class="for">For</span><ul>${(h.evidence_for||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>
+     <div><span class="against">Against</span><ul>${(h.evidence_against||[]).map(t=>`<li>${esc(t)}</li>`).join("")||"<li>none found</li>"}</ul></div></div></div>`).join("");
+  if ((id==="verifier"||id==="repro") && x.samples?.length) return `<table><thead><tr><th>Request that failed in production</th><th>Production</th><th>Previous release</th><th>With fix</th></tr></thead><tbody>${
+     x.samples.map(s=>`<tr><td><code>${esc(s.request)}</code></td><td>${esc(s.production)}</td><td>${esc(s.previous_release)}</td><td class="${s.match?"ok":"no"}">${esc(s.candidate)}</td></tr>`).join("")}</tbody></table>`;
+  return "";
+}
+
+function renderVerdict(d){
+  const r = d.result || {}; if ($("#verdictBox").dataset.id===d.id+r.status+(d.events.length)) return;
+  let html = "";
+  if (r.status==="proven"){
+    const v = r.verification||{}, approved = events.some(e=>e.agent==="human");
+    html = `<div class="verdict"><div class="seal ${stamped?"":"stamp"}" aria-label="Proven"><div>証拠<small>PROVEN</small></div></div>
+      <h3>${esc(r.culprit.short)} “${esc(r.culprit.message)}” broke production.</h3>
+      <p>${esc(r.fix.explanation||"")}</p>
+      <div class="facts"><div><b>${v.candidate_matches}/${v.replayed}</b>failed requests fixed</div><div><b>${v.regression_matches}/${v.regression_checked}</b>healthy requests unchanged</div><div><b>${esc(v.tests?.summary||"")}</b>test suite</div><div><b>${r.seconds}s</b>alert to proof</div></div>
+      <details open><summary>Proposed change: ${esc(r.fix.pr_title||"")}</summary><pre>${esc(r.fix.diff)}</pre></details>
+      <div class="actions">${approved?`<p><b>Approved and deployed.</b> Watch the failure line drop.</p>`:`<button class="btn approve" id="approveBtn">Approve and deploy the fix</button>`}</div></div>`;
+    stamped = true;
+  } else if (r.status==="external"){
+    html = `<div class="verdict"><div class="seal grey"><div>外部<small>EXTERNAL</small></div></div><h3>The same requests fail on the previous release too.</h3><p>A deploy happened just before, but replay shows it isn't the cause. Shoko proposes no code change and points to the failing dependency instead.</p></div>`;
+  } else if (r.status==="inconclusive"){
+    html = `<div class="verdict"><div class="seal grey"><div>未証明<small>NOT PROVEN</small></div></div><h3>Shoko couldn't prove a cause, so it proposes nothing.</h3><p>Everything it found is above for the human on call.</p></div>`;
+  }
+  $("#verdictBox").innerHTML = html; $("#verdictBox").dataset.id = d.id+r.status+(d.events.length);
+  const b = $("#approveBtn"); if (b) b.onclick = async () => { b.disabled = true; try { await api(`/api/incidents/${d.id}/approve`, {method:"POST"}); } catch(e){ $("#err").textContent = e.message; b.disabled=false; } };
+}
+
+// chart
+async function drawChart(){
+  try {
+    const m = await api("/api/metrics?seconds=180&bucket=5");
+    const c = $("#chart"), ctx = c.getContext("2d"), dpr = window.devicePixelRatio||1;
+    const W = c.clientWidth, H = c.clientHeight; c.width = W*dpr; c.height = H*dpr; ctx.scale(dpr,dpr);
+    ctx.clearRect(0,0,W,H);
+    const b = m.buckets; const now = m.now || Date.now()/1000; const t0 = now-180;
+    ctx.strokeStyle = "#D3DAE2"; ctx.lineWidth = 1;
+    for (let i=0;i<=4;i++){ const y = 8+(H-24)*i/4; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    const x = t => (t-t0)/180*W, yF = f => 8+(H-24)*(1-f), maxL = Math.max(200, ...b.map(p=>p.p95));
+    const yL = l => 8+(H-24)*(1-l/maxL);
+    const line = (pts, color, w) => { ctx.strokeStyle=color; ctx.lineWidth=w; ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke(); };
+    line(b.map(p=>[x(p.t+2.5), yL(p.p95)]), "#2F4A7A", 1.5);
+    line(b.map(p=>[x(p.t+2.5), yF(p.fail_rate)]), "#C8332B", 2.5);
+    ctx.fillStyle="#5B6577"; ctx.font="11px Zen Kaku Gothic New, sans-serif"; ctx.fillText("100% failing", 4, 18); ctx.fillText(`p95 max ${Math.round(maxL)} ms`, W-110, 18); ctx.fillText("3 min ago", 4, H-2); ctx.fillText("now", W-24, H-2);
+    const last = b.slice(-3); const fr = last.length ? last.reduce((a,p)=>a+p.fail,0)/last.reduce((a,p)=>a+p.n,0) : 0;
+    const p95 = last.length ? Math.max(...last.map(p=>p.p95)) : 0;
+    const bad = fr>=0.1, slow = p95>500;
+    $("#dot").className = "dot" + (bad?" bad":slow?" warn":"");
+    if (lastPhase!=="breaking" || bad || slow) $("#statusLine").textContent = bad ? `${Math.round(fr*100)}% of requests are failing right now.` : slow ? `Requests are slow: p95 ${Math.round(p95)} ms.` : `Healthy: ${Math.round(fr*100)}% failing, p95 ${Math.round(p95)} ms.`;
+  } catch(e) {}
+}
+
+pollStatus(); drawChart();
+setInterval(pollStatus, 1500); setInterval(pollIncident, 800); setInterval(drawChart, 2500);
+</script>
+</body>
+</html>

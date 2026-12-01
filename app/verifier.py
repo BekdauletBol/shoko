@@ -132,7 +132,7 @@ class Verifier:
                     if len(report["samples"]) < 6:
                         report["samples"].append({
                             "request": f'{r["method"]} {r["path"]} {r.get("query") or ""}{(" " + r["body"][:80]) if r.get("body") else ""}',
-                            "production": f'{cur[i]["status"]} {cur[i]["note"] or ""} {cur[i]["latency_ms"]}ms',
+                            "production": f'{cur[i]["status"]} {"" if (cur[i]["note"] or "").startswith("http") else cur[i]["note"]} {cur[i]["latency_ms"]}ms'.replace("  ", " "),
                             "previous_release": f'{b["status"]} {b["latency_ms"]}ms',
                             "candidate": f'{c["status"]} {c["latency_ms"]}ms', "match": good})
                 report["candidate_matches"] = matches
