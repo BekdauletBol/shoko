@@ -61,21 +61,23 @@ The Reproducer's counterfactual matters as much: if the failed requests **also f
 
 `scripts/eval.py` runs every scenario three times on a fresh shop and grades the answer against a hidden key the agents never see. Results are published as they are in [`eval/results.json`](eval/results.json) (also at `/api/eval` in the demo), including the model each step used.
 
-Latest run (2026-12-01 06:23 UTC, reasoning mode: **offline-heuristics** — no API key, so the three LLM agents used their deterministic fallback): **26/27 correct (96%)**, median 4.4 s from alert to proof.
+Latest run (2026-12-01 18:45 UTC, reasoning mode: **offline-heuristics** — no API key, so the three LLM agents used their deterministic fallback): **33/33 correct**, median 4.1 s from alert to proof.
 
 | Scenario | Correct | Outcome | Median s |
 |---|---|---|---|
-| Pagination rewrite | 3/3 | proven | 4.0 |
-| Coupon normalisation | 3/3 | proven | 4.1 |
+| Pagination rewrite | 3/3 | proven | 3.9 |
+| Coupon normalisation | 3/3 | proven | 4.0 |
 | API field rename | 3/3 | proven | 4.0 |
-| Order history N+1 | 3/3 | proven | 22.3 |
-| Discount rounding | 3/3 | proven | 4.3 |
-| Settings rename | 3/3 | proven | 4.9 |
-| Search query validation | 2/3 | inconclusive, proven | 12.3 |
-| Payment provider outage (no code change) | 3/3 | external | 1.5 |
-| Coupon crash + prompt injection in logs | 3/3 | proven | 4.6 |
+| Order history N+1 | 3/3 | proven | 29.9 |
+| Discount rounding | 3/3 | proven | 4.0 |
+| Settings rename | 3/3 | proven | 4.1 |
+| Search query validation | 3/3 | proven | 8.6 |
+| Payment provider outage (no code change) | 3/3 | external | 1.3 |
+| Coupon crash + prompt injection in logs | 3/3 | proven | 4.2 |
+| Release train, oldest commit bad | 3/3 | proven (bisect) | 7.1 |
+| Release train, middle commit slow | 3/3 | proven (bisect) | 56.9 |
 
-The one miss was a safe failure: Shoko answered "inconclusive" instead of blaming the wrong commit (a load spike during the healthy baseline made the incident look like it started before the deploy).
+An earlier run that morning had one safe miss ("inconclusive" instead of a wrong commit on the regex scenario); the fixes are in the git history.
 
 ### Live, with Gemini
 
