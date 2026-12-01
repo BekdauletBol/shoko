@@ -218,7 +218,9 @@ class Orchestrator:
                              "evidence_against": [f"a deploy happened {int(c['seconds_before_onset'])} s before" for c in changes[-1:]],
                              "confidence": 0.7})
             repro_ratio = repro.get("reproduced_on_current", 0) / replayed
-            differential = prev_fail < 0.2 and repro_ratio > 0.5  # fails now, passes on the previous release
+            # fails now, passes on the previous release (collateral timeouts on a starved CPU may not replay,
+            # so "several reproduce and none fail on the previous release" also counts)
+            differential = prev_fail < 0.2 and (repro_ratio > 0.5 or (repro.get("reproduced_on_current", 0) >= 2 and prev_fail == 0))
             for c in reversed(changes):
                 touched = any(c["short"] in s["touched_by"] for s in snippets)
                 only_change = len(changes) == 1
@@ -251,6 +253,15 @@ class Orchestrator:
             offline_judge)
         hyps = judge.get("hypotheses", [])
         chosen = next((h for h in hyps if h.get("id") == judge.get("verdict")), None)
+        if not chosen and not str(model).startswith("offline"):
+            # the model is cautious; if the replay counterfactual is strong, a candidate is still worth
+            # *testing* - nothing is shown unless the Verifier proves it
+            fallback = offline_judge()
+            alt = next((h for h in fallback["hypotheses"] if h["id"] == fallback["verdict"]), None)
+            if alt and alt["kind"] == "code_change" and alt["confidence"] >= 0.85:
+                alt = dict(alt, id=f"H{len(hyps) + 1}", claim=alt["claim"] + " (replay counterfactual; to be verified)")
+                hyps.append(alt)
+                judge["verdict"], chosen = alt["id"], alt
         # deterministic guard: a code fix is only attempted for a commit we actually deployed
         if chosen and chosen.get("kind") in ("code_change", "config"):
             match = next((c for c in changes if chosen.get("commit") and (c["sha"].startswith(chosen["commit"][:7]))), None)
