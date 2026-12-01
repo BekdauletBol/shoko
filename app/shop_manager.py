@@ -173,6 +173,7 @@ class ShopManager:
             new = self.start_service(sha, port)
             old = self.proc
             self.proc, self.active_port, self.current = new, port, sha
+            switched_at = time.time()
             if old:
                 old.terminate()
                 try:
@@ -182,7 +183,7 @@ class ShopManager:
             msg = self.git("log", "-1", "--format=%s", sha).strip()
             author = self.git("log", "-1", "--format=%an", sha).strip()
             con = sqlite3.connect(self.db)
-            con.execute("INSERT INTO deploys VALUES (?,?,?,?,?)", (time.time(), sha, sha[:7], msg, author))
+            con.execute("INSERT INTO deploys VALUES (?,?,?,?,?)", (switched_at, sha, sha[:7], msg, author))
             con.commit()
             con.close()
 
