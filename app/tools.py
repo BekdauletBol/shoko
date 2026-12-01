@@ -38,7 +38,8 @@ class Tools:
 
     # ------------------------------------------------------------ triage
     def endpoint_health(self, start, end):
-        rows = self.q("SELECT path, client_ok, status, latency_ms FROM client_requests WHERE ts>=? AND ts<?", (start, end))
+        rows = self.q("SELECT path, client_ok, status, latency_ms FROM client_requests WHERE ts>=? AND ts<?"
+                      " AND NOT EXISTS (SELECT 1 FROM deploy_windows w WHERE client_requests.ts BETWEEN w.t_start AND w.t_end)", (start, end))
         out = {}
         for r in rows:
             d = out.setdefault(r["path"], {"n": 0, "fail": 0, "lat": [], "statuses": {}})
@@ -56,7 +57,8 @@ class Tools:
     def onset(self, since, window=15, min_bad=3):
         """First failing (or very slow) request that is followed by at least
         `min_bad` bad requests within `window` seconds: one stray error is noise."""
-        rows = self.q("SELECT ts FROM client_requests WHERE ts>=? AND (client_ok=0 OR latency_ms>600) ORDER BY ts", (since,))
+        rows = self.q("SELECT ts FROM client_requests WHERE ts>=? AND (client_ok=0 OR latency_ms>600)"
+                      " AND NOT EXISTS (SELECT 1 FROM deploy_windows w WHERE client_requests.ts BETWEEN w.t_start AND w.t_end) ORDER BY ts", (since,))
         ts = [r["ts"] for r in rows]
         for i, t in enumerate(ts):
             j = i
