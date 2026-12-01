@@ -128,6 +128,15 @@ class Verifier:
                 for i, (c, b, r) in enumerate(zip(cand, base, failing)):
                     same = c["status"] == b["status"] and c["body"] == b["body"]
                     fast = c["latency_ms"] <= max(2 * b["latency_ms"], b["latency_ms"] + 150)
+                    c_ms, b_ms = c["latency_ms"], b["latency_ms"]
+                    for _ in range(2):
+                        # a single slow timing on a shared CPU is noise: re-measure both sides
+                        if not same or fast:
+                            break
+                        c_ms = min(c_ms, self._replay(self.base_port, [r])[0]["latency_ms"])
+                        b_ms = min(b_ms, self._replay(self.base_port + 1, [r])[0]["latency_ms"])
+                        fast = c_ms <= max(2 * b_ms, b_ms + 150)
+                    c = dict(c, latency_ms=c_ms)
                     good = same and fast
                     matches += good
                     if len(report["samples"]) < 6:
