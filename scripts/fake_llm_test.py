@@ -34,9 +34,12 @@ def fake(system, user):
              "evidence_for": [], "evidence_against": ["0% fail on previous release"], "confidence": 0.1}],
             "verdict": "H1", "reasoning": "replay differential", "security_notes": []}) + "\n```", "fake/model", 200
     if "Fixer" in system:
-        src = re.search(r"=== shop.py ===\n(.*?)\n\nError signature", user, re.S).group(1)
-        fixed = src.replace("    code = coupon.strip().upper()\n", "    code = (coupon or \"\").strip().upper()\n")
-        return json.dumps({"strategy": "fix_forward", "files": {"shop.py": fixed},
+        if "previous patch was rejected" not in user:
+            # first answer: a snippet that is not in the file, like a model misquoting the code
+            return json.dumps({"strategy": "fix_forward", "edits": [{"file": "shop.py", "find": "code = coupon.strip().upper()  # normalise",
+                               "replace": "code = (coupon or '').strip().upper()"}], "explanation": "first try", "pr_title": "x"}), "fake/model", 300
+        return json.dumps({"strategy": "fix_forward", "edits": [{"file": "shop.py", "find": "    code = coupon.strip().upper()\n",
+                           "replace": "    code = (coupon or \"\").strip().upper()\n"}],
                            "explanation": "Treat a missing coupon as empty before normalising.",
                            "pr_title": "Handle missing coupon in normalisation"}), "fake/model", 300
     raise llm.LLMError("unexpected agent")
