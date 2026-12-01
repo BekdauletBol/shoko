@@ -25,7 +25,7 @@ On-call engineers drown in alerts, and AI incident tools are spreading fast, but
 | Code Reader | no | code at the failing frames, and which recent commit touched it |
 | Reproducer | no | **replays the failed production requests** on the current release *and* the previous release |
 | Judge | yes | 2–4 competing hypotheses, each with evidence **for and against**; may answer "inconclusive" |
-| Fixer | yes | minimal forward fix (full file), with an automatic revert as fallback |
+| Fixer | yes | minimal forward fix as exact search/replace edits, compile-checked before the sandbox; if the Verifier rejects it, the Fixer gets the sandbox evidence back once, then Shoko falls back to a verified revert |
 | Verifier | no | starts the candidate in a sandbox, replays every failed request + a sample of healthy ones, compares answers with the last healthy release, runs the test suite |
 
 4. Only a fix that passes the Verifier is shown, with a red 証拠 seal. A human presses **Approve and deploy**; the failure line on the chart drops.
