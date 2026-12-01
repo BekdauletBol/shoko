@@ -5,7 +5,7 @@
 *Shōko* (証拠) is Japanese for "evidence".
 
 - **Live demo:** https://shoko-ssfc.onrender.com — press **Deploy a bad change** and watch the agents work. (Free hosting: the first load can take ~1 min to wake up, and an investigation takes about a minute on its 0.1 CPU.)
-- **Video (3 min):** _link added after recording_
+- **Video (2 min):** https://youtu.be/7_o2pYzf15I
 
 ## Why
 
