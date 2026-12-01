@@ -1,0 +1,59 @@
+name: Shoko replay proof
+description: Bisect a regression or prove a fix by replaying recorded failed production requests against real releases of your service.
+branding:
+  icon: check-circle
+  color: red
+inputs:
+  mode:
+    description: "bisect (find the first bad commit) or verify (prove a candidate fix)"
+    default: verify
+  good:
+    description: A commit, tag or branch where the requests worked
+    required: true
+  bad:
+    description: "bisect only: a commit where they fail"
+    default: HEAD
+  candidate:
+    description: "verify only: the commit with the proposed fix"
+    default: HEAD
+  requests:
+    description: JSONL file of requests that failed in production
+    required: true
+  healthy:
+    description: "verify only: JSONL of requests whose answers must not change"
+    default: ""
+  start:
+    description: 'Command that starts the service; {port} is replaced, e.g. "uvicorn app:app --port {port}"'
+    required: true
+  health:
+    description: Health-check path
+    default: /health
+  latency:
+    description: Treat slow requests as failing (latency incidents)
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: python -m pip install --quiet httpx
+    - shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        GOOD: ${{ inputs.good }}
+        BAD: ${{ inputs.bad }}
+        CANDIDATE: ${{ inputs.candidate }}
+        REQUESTS: ${{ inputs.requests }}
+        HEALTHY: ${{ inputs.healthy }}
+        START: ${{ inputs.start }}
+        HEALTH: ${{ inputs.health }}
+        LATENCY: ${{ inputs.latency }}
+      run: |
+        args=( "$MODE" --good "$GOOD" --requests "$REQUESTS" --start "$START" --health "$HEALTH" --report shoko-report.md )
+        if [ "$MODE" = "bisect" ]; then args+=( --bad "$BAD" ); else args+=( --candidate "$CANDIDATE" ); fi
+        if [ -n "$HEALTHY" ]; then args+=( --healthy "$HEALTHY" ); fi
+        if [ "$LATENCY" = "true" ]; then args+=( --latency ); fi
+        set +e
+        python "$GITHUB_ACTION_PATH/shoko_prove.py" "${args[@]}"
+        code=$?
+        cat shoko-report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+        exit $code
