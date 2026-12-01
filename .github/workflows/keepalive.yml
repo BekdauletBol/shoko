@@ -1,0 +1,12 @@
+# Keeps the free Render instance of the live demo awake during judging
+# (free instances sleep after 15 minutes without traffic).
+name: keep demo awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 90 https://shoko-ssfc.onrender.com/api/status > /dev/null || true
