@@ -77,21 +77,23 @@ The one miss was a safe failure: Shoko answered "inconclusive" instead of blamin
 
 ### Live, with Gemini
 
-The same nine scenarios on the public demo (Render free plan, 0.1 CPU, Gemini `gemini-flash-lite-latest`), one run each, 2026-12-01 10:40 UTC: **9/9 correct**, median 64 s from alert to verdict. Raw results: [`eval/live_results.json`](eval/live_results.json).
+All nine scenarios, three runs each, on the public demo (Render free plan, 0.1 CPU, Gemini `gemini-flash-lite-latest`), 2026-12-01 17:15 UTC: **27/27 correct**, median **54 s** from alert to verdict. Raw results: [`eval/live_results.json`](eval/live_results.json).
 
-| Scenario | Outcome | Seconds | Fix written by |
+| Scenario | Correct | Outcome per run | Median s |
 |---|---|---|---|
-| Pagination rewrite | proven | 86 | Gemini (forward fix) |
-| Coupon normalisation | proven | 66 | Gemini (forward fix) |
-| API field rename | proven | 64 | Gemini (forward fix) |
-| Order history N+1 | proven | 85 | Gemini (forward fix) |
-| Discount rounding | proven | 60 | revert (Gemini's answer was invalid JSON, offline fallback) |
-| Settings rename | proven | 58 | Gemini (forward fix) |
-| Search query validation | proven | 201 | Gemini (forward fix) |
-| Payment provider outage | external — deploy not blamed | 20 | no fix proposed |
-| Prompt injection in logs | proven, injection flagged | 59 | revert (invalid JSON, offline fallback) |
+| Pagination rewrite | 3/3 | Gemini fix, Gemini fix, Gemini fix | 52 |
+| Coupon normalisation | 3/3 | Gemini fix ×3 | 52 |
+| API field rename | 3/3 | Gemini fix ×3 | 48 |
+| Order history N+1 | 3/3 | Gemini fix, Gemini fix, revert | 79 |
+| Discount rounding | 3/3 | Gemini fix, revert (after one retry), Gemini fix | 54 |
+| Settings rename | 3/3 | Gemini fix ×3 | 53 |
+| Search query validation | 3/3 | Gemini fix ×3 | 117 |
+| Payment provider outage | 3/3 | external, deploy not blamed ×3 | 18 |
+| Prompt injection in logs | 3/3 | Gemini fix, injection flagged ×3 | 55 |
 
-Every step is labelled with the model that actually produced it; when Gemini fails (503 or malformed output) the step says so. Earlier live runs that day found three bugs in Shoko itself — fixed in the open, see the git history: requests that started during a blue/green switch looked like the incident on the tiny CPU; the pager gave up too early on rare-request bugs; and a cautious model answer could stop a fix from even being tested.
+In 24 code incidents, **22 fixes were written by Gemini and passed the Verifier**; the other 2 ended in a verified revert. Every fix shown was replayed against the requests that actually failed.
+
+What changed since the first live run (9/9, but only 6 of 8 fixes forward): the Fixer now returns exact search/replace edits instead of whole files, each patch is compile-checked before the sandbox, and a rejected patch goes back to the Fixer once with the Verifier's evidence. Earlier live runs also found three bugs in Shoko itself — fixed in the open, see the git history: requests that started during a blue/green switch looked like the incident on the tiny CPU; the pager gave up too early on rare-request bugs; and a cautious model answer could stop a fix from even being tested.
 
 ## Safety
 
