@@ -35,7 +35,7 @@ def run(manager, orch, names, runs, out_path=None):
     for name in names:
         for i in range(runs):
             info = manager.trigger(name)
-            bad_sha = info["deployed"] if SCENARIOS[name]["message"] else None
+            bad_sha = info.get("culprit")
             time.sleep(14)
             inc = orch.start(manager.window_start, scenario_hint=name, wait=True)
             r = inc.result or {}
