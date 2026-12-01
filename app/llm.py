@@ -11,7 +11,7 @@ import time
 
 import httpx
 
-TIMEOUT = float(os.environ.get("SHOKO_LLM_TIMEOUT", "60"))
+TIMEOUT = float(os.environ.get("SHOKO_LLM_TIMEOUT", "35"))
 
 
 class LLMError(Exception):
@@ -32,7 +32,7 @@ def _extract_json(text):
 
 
 def _gemini(system, user, key):
-    models = os.environ.get("GEMINI_MODELS", "gemini-flash-latest,gemini-3.5-flash,gemini-2.5-flash").split(",")
+    models = os.environ.get("GEMINI_MODELS", "gemini-2.5-flash,gemini-flash-lite-latest,gemini-flash-latest").split(",")
     last = None
     for model in [m.strip() for m in models if m.strip()]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -41,9 +41,14 @@ def _gemini(system, user, key):
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
         }
-        r = httpx.post(url, params={"key": key}, json=payload, timeout=TIMEOUT)
-        if r.status_code == 404:
-            last = f"{model}: not found"
+        try:
+            r = httpx.post(url, params={"key": key}, json=payload, timeout=TIMEOUT)
+        except httpx.TimeoutException:
+            last = f"{model}: timeout"
+            continue
+        if r.status_code in (404, 429, 500, 503):
+            # unknown model, rate limit or overloaded: try the next model before giving up
+            last = f"{model}: http {r.status_code}"
             continue
         if r.status_code != 200:
             raise LLMError(f"gemini {model} http {r.status_code}: {r.text[:200]}")
