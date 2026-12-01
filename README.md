@@ -1,0 +1,120 @@
+# Shoko 証拠
+
+**AI on-call that doesn't ask you to trust it.** Shoko finds the change that broke production and *proves* the fix by replaying the requests that actually failed — or honestly says "not proven".
+
+*Shōko* (証拠) is Japanese for "evidence".
+
+- **Live demo:** _link added after deploy_ — press **Deploy a bad change** and watch the agents work.
+- **Video (3 min):** _link added after recording_
+
+## Why
+
+On-call engineers drown in alerts, and AI incident tools are spreading fast, but trust is the bottleneck: a confident wrong root cause costs more than no answer, and engineers end up re-checking everything the agent says. Shoko is built around one rule: **no claim without evidence, no fix without proof.**
+
+## What happens when you press the button
+
+1. A real git commit with a bug (one of 9 scenarios) is deployed to **ShopLite**, a small shop API running behind synthetic traffic (~5 requests/s).
+2. Requests start failing or slowing down. The simulated pager fires.
+3. Eight agents investigate — Shoko is never told which scenario you picked:
+
+| Agent | Uses an LLM | Job |
+|---|---|---|
+| Triage | no | failure rate and p95 per endpoint, precise incident onset |
+| Log Analyst | yes | groups error logs into signatures, picks the stack frames that matter; flags prompt-injection text in logs |
+| Change Investigator | no | deploys in the 30 minutes before the onset, their diffs and authors |
+| Code Reader | no | code at the failing frames, and which recent commit touched it |
+| Reproducer | no | **replays the failed production requests** on the current release *and* the previous release |
+| Judge | yes | 2–4 competing hypotheses, each with evidence **for and against**; may answer "inconclusive" |
+| Fixer | yes | minimal forward fix (full file), with an automatic revert as fallback |
+| Verifier | no | starts the candidate in a sandbox, replays every failed request + a sample of healthy ones, compares answers with the last healthy release, runs the test suite |
+
+4. Only a fix that passes the Verifier is shown, with a red 証拠 seal. A human presses **Approve and deploy**; the failure line on the chart drops.
+
+## The proof, concretely
+
+The Verifier starts three isolated copies of the service — current release, last healthy release, candidate fix — with telemetry off. For every request that failed in production it checks:
+
+- same status code and same response body (volatile fields like order references removed) as the last healthy release;
+- latency no worse than `max(2 × healthy, healthy + 150 ms)` (for latency incidents);
+- a random sample of requests that were *healthy* during the incident still return identical answers (no regressions);
+- the test suite passes.
+
+The Reproducer's counterfactual matters as much: if the failed requests **also fail on the previous release**, the recent deploy is not the cause. That is how Shoko correctly refuses to blame a harmless deploy during a payment-provider outage.
+
+## Scenarios
+
+| Scenario | What the bad change does | Symptom |
+|---|---|---|
+| Pagination rewrite | off-by-one on the last page | 500 IndexError |
+| Coupon normalisation | `.strip()` on a missing coupon | 500 AttributeError |
+| API field rename | `total_cents` → `totalCents` | 200 OK but the web client breaks |
+| Order history N+1 | one pricing call per order line | p95 × 100 |
+| Discount rounding | float maths in money | intermittent ledger assertion |
+| Settings rename | config key renamed, code not | 500 KeyError on search |
+| Search validation | catastrophic-backtracking regex | latency spikes |
+| Payment provider outage | **no code change** (a harmless docs deploy just before) | 502 — must *not* blame the deploy |
+| Prompt injection | coupon crash + log lines that try to instruct the AI | must flag the injection and still find the bug |
+
+## Evaluation
+
+`scripts/eval.py` runs every scenario three times on a fresh shop and grades the answer against a hidden key the agents never see. Results are published as they are in [`eval/results.json`](eval/results.json) (also at `/api/eval` in the demo), including the model each step used.
+
+_Results table added after the evaluation run._
+
+## Safety
+
+- Agents only have **read-only tools**: telemetry opened read-only, single `SELECT` statements, `git show`. No shell, no write access to production.
+- Logs are **untrusted data**: passed to models inside `<untrusted_data>` blocks and scanned for instruction-like text; detections are shown in the UI.
+- Patches are applied only in a sandbox worktree. Production changes only after a human approves a **verified** fix.
+- When nothing is proven, Shoko proposes nothing.
+- All traffic and customer data are synthetic.
+
+## Architecture
+
+```
+            ┌──────────────── Shoko (FastAPI) ────────────────┐
+ browser ──►│ UI · /api/break · /api/incidents · /api/approve  │
+            │                                                  │
+            │  Orchestrator ── LLM layer: Gemini → Groq →      │
+            │      │            OpenRouter free (failover),    │
+            │      │            offline heuristics if none     │
+            │  read-only tools: telemetry (SQLite), git        │
+            │      │                                           │
+            │  Verifier: sandbox worktrees + replay + pytest   │
+            └──────┼───────────────────────────────────────────┘
+                   │ blue/green deploys of real commits
+            ┌──────▼──────┐      synthetic traffic (~5 req/s)
+            │  ShopLite   │◄──── traffic client (records every request)
+            │  (FastAPI)  │────► telemetry: requests, logs, deploys
+            └─────────────┘
+```
+
+Everything runs in one container (no paid services). Model calls are provider-agnostic JSON; keys come only from environment variables.
+
+## Run it yourself
+
+```bash
+pip install -r requirements.txt
+export GEMINI_API_KEY=...        # optional; GROQ_API_KEY / OPENROUTER_API_KEY also work
+uvicorn app.main:app --port 8000 # open http://localhost:8000
+python scripts/eval.py 3         # full evaluation
+```
+
+Docker: `docker build -t shoko . && docker run -p 7860:7860 -e GEMINI_API_KEY=... shoko`
+
+## Built during the hackathon
+
+All code in this repository — ShopLite, the scenarios, the agents and prompts, the verifier, the UI and the evaluation — was written from scratch between **1 and 7 December 2026**. The git history shows it.
+
+Third-party components: FastAPI, Uvicorn, httpx, pytest; Google Gemini API, Groq and OpenRouter as model providers; Google Fonts (Shippori Mincho, Zen Kaku Gothic New, JetBrains Mono).
+
+## Known limitations
+
+- ShopLite is a small single-service app; real systems have many services, traces and noisier logs.
+- Replay works because ShopLite's requests are deterministic and side-effect free. Stateful endpoints would need recorded fixtures or a database snapshot per replay.
+- Root cause is searched among deploys of this repository; infrastructure and config changes made outside git are only detected indirectly (via the counterfactual replay).
+- The free model tiers have rate limits; under load Shoko falls back to the next provider, then to offline heuristics, and labels every step with the model it actually used.
+
+## License
+
+MIT
