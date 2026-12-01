@@ -26,9 +26,14 @@ def _extract_json(text):
         return json.loads(text)
     except json.JSONDecodeError:
         m = re.search(r"\{.*\}", text, flags=re.S)
-        if m:
-            return json.loads(m.group(0))
-        raise
+        if not m:
+            raise
+        body = m.group(0)
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            # models often write regexes/code with lone backslashes (e.g. "\w") inside JSON strings
+            return json.loads(re.sub(r'\\(?![\\"/bfnrtu])', r"\\\\", body))
 
 
 def _gemini(system, user, key):
