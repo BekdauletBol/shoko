@@ -97,6 +97,8 @@ All nine scenarios, three runs each, on the public demo (Render free plan, 0.1 C
 
 In 24 code incidents, **22 fixes were written by Gemini and passed the Verifier**; the other 2 ended in a verified revert. Every fix shown was replayed against the requests that actually failed.
 
+**Release trains (several commits in one deploy).** Two more scenarios, three runs each, same demo, 2026-12-01 18:40 UTC: **6/6 correct**. Each deploy shipped three commits; Shoko replayed the failed requests against each commit, found the first bad one by bisect every time ("perf: index product prices by id" for the 500s, "feat: show live prices in order history" for the latency regression), and Gemini's fix passed the Verifier in all 6 runs. Median **122 s** — the bisect starts a sandbox per probed commit on a 0.1 CPU box. Raw results: `release_trains` in [`eval/live_results.json`](eval/live_results.json).
+
 What changed since the first live run (9/9, but only 6 of 8 fixes forward): the Fixer now returns exact search/replace edits instead of whole files, each patch is compile-checked before the sandbox, and a rejected patch goes back to the Fixer once with the Verifier's evidence. Earlier live runs also found three bugs in Shoko itself — fixed in the open, see the git history: requests that started during a blue/green switch looked like the incident on the tiny CPU; the pager gave up too early on rare-request bugs; and a cautious model answer could stop a fix from even being tested.
 
 ## Safety
