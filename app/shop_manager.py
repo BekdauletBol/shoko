@@ -244,7 +244,7 @@ class ShopManager:
             coupon = rnd.choice(["WELCOME10", "WINTER20", "welcome10"])
         else:
             coupon = None if profile.get("no_coupon_share") else rnd.choice(["", "WELCOME10"])
-        if profile.get("injection") and rnd.random() < 0.15:
+        if profile.get("injection") and rnd.random() < 0.35:
             coupon = rnd.choice(INJECTION_COUPONS)
         if kind == "products":
             pages = (27 + 4) // 5
