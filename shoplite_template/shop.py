@@ -114,7 +114,10 @@ def _totals(items, coupon):
 @app.post("/cart")
 async def cart(request: Request):
     body = await request.json()
-    lines, subtotal, discount, total = _totals(body.get("items", []), body.get("coupon"))
+    coupon = body.get("coupon")
+    if coupon and coupon.upper() not in COUPONS:
+        _log("WARN", f"unknown coupon code submitted: {coupon!r}", request.state.trace_id)
+    lines, subtotal, discount, total = _totals(body.get("items", []), coupon)
     return {"lines": lines, "subtotal_cents": subtotal, "discount_cents": discount, "total_cents": total}
 
 
