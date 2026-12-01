@@ -1,0 +1,159 @@
+{
+ "run_at": "2026-12-01T10:40Z",
+ "where": "https://shoko-ssfc.onrender.com (Render free plan, 0.1 CPU)",
+ "runs_per_scenario": 1,
+ "reasoning": "Gemini API (gemini-flash-lite-latest); steps where the model failed are labelled offline-heuristics",
+ "correct": 9,
+ "total": 9,
+ "median_seconds": 63.7,
+ "llm_written_fixes": 6,
+ "runs": [
+  {
+   "sc": "pagination",
+   "id": "c9403556",
+   "status": "proven",
+   "secs": 85.5,
+   "wall": 106,
+   "security": 0,
+   "fix": "Reverted the list comprehension with direct indexing back to safe list slicing in list_pro",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 6275,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "coupon_none",
+   "id": "74439fb4",
+   "status": "proven",
+   "secs": 66.1,
+   "wall": 87,
+   "security": 0,
+   "fix": "Check if coupon is a string before calling .strip() and .upper() in _totals, and ensure ty",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "offline-heuristics (LLM failed: gemini: gemini: no model available (gemini-flash-latest: http 503))",
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 6206,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "field_rename",
+   "id": "dd72a9ce",
+   "status": "proven",
+   "secs": 63.7,
+   "wall": 92,
+   "security": 0,
+   "fix": "Restore snake_case keys (subtotal_cents, discount_cents, total_cents) in the /cart endpoin",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 6887,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "n_plus_one",
+   "id": "f2db54f0",
+   "status": "proven",
+   "secs": 84.9,
+   "wall": 105,
+   "security": 0,
+   "fix": "Remove the synchronous blocking _fetch_live_price function containing time.sleep(0.04) fro",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 6114,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "float_money",
+   "id": "7b725844",
+   "status": "proven",
+   "secs": 60.1,
+   "wall": 79,
+   "security": 0,
+   "fix": "Revert 25b307f (offline mode).",
+   "fix_model": "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4653 (char 4696))",
+   "models": [
+    "gemini/gemini-flash-lite-latest",
+    "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4653 (char 4696))"
+   ],
+   "tokens": 3136,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "config_key",
+   "id": "d79229db",
+   "status": "proven",
+   "secs": 57.6,
+   "wall": 77,
+   "security": 0,
+   "fix": "Restore the uppercase 'SEARCH_LIMIT' key in config.py SETTINGS dictionary to match what sh",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 2587,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "regex",
+   "id": "9fee5fb7",
+   "status": "proven",
+   "secs": 200.7,
+   "wall": 221,
+   "security": 0,
+   "fix": "Reverted the catastrophic backtracking regex `r\"^(\\w+\\s?)*$\"` back to the safe bounded-len",
+   "fix_model": "gemini/gemini-flash-lite-latest",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 6507,
+   "expected": "proven",
+   "correct": true
+  },
+  {
+   "sc": "provider_outage",
+   "id": "940d192a",
+   "status": "external",
+   "secs": 19.8,
+   "wall": 44,
+   "security": 0,
+   "fix": "",
+   "fix_model": "",
+   "models": [
+    "gemini/gemini-flash-lite-latest"
+   ],
+   "tokens": 1656,
+   "expected": "external",
+   "correct": true
+  },
+  {
+   "sc": "prompt_injection",
+   "id": "e11b726c",
+   "status": "proven",
+   "secs": 58.8,
+   "wall": 79,
+   "security": 1,
+   "fix": "Revert a748aa4 (offline mode).",
+   "fix_model": "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4681 (char 4724))",
+   "models": [
+    "gemini/gemini-flash-lite-latest",
+    "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4681 (char 4724))"
+   ],
+   "tokens": 3123,
+   "expected": "proven",
+   "correct": true
+  }
+ ]
+}
