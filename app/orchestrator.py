@@ -135,8 +135,12 @@ class Orchestrator:
             f"Unhealthy endpoints:\n{compact(affected)}\n\nClient-side failure notes:\n{compact(notes)}\n\n"
             f"Error log signatures since onset:\n{untrusted('service logs', sig_text[:7000] or '(no error logs)')}",
             offline_logs)
-        if not logs.get("key_frames") and sigs:
-            logs["key_frames"] = frames_from_traceback(sigs[0]["example"])[-3:]
+        # stack frames come from the raw tracebacks (deterministic); the model's pick is only a fallback
+        for sig in sigs:
+            det = frames_from_traceback(sig["example"])
+            if det:
+                logs["key_frames"] = det[-3:]
+                break
         inc.emit("logs", "done", logs.get("summary", ""), logs, model)
 
         # 3. CHANGE INVESTIGATOR ------------------------------------------
