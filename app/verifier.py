@@ -96,6 +96,57 @@ class Verifier:
         except subprocess.TimeoutExpired:
             return {"passed": False, "summary": "tests timed out", "seconds": 120}
 
+    # ---------------------------------------------------------- bisect
+    def _probe(self, sha, port, reqs):
+        proc, err = self._start(self.m.worktree(sha), port, sha[:7])
+        if not proc:
+            return None, err
+        try:
+            return self._replay(port, reqs), None
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    def bisect(self, releases, failing, latency_mode=False):
+        """Replay the failed production requests on releases in order (oldest = last known good
+        candidate) and binary-search the first release where they fail: git bisect, but the test
+        is real production traffic. Returns the index of the first bad release (or None)."""
+        n = len(failing)
+        base, err = self._probe(releases[0], self.base_port + 1, failing)
+        if base is None:
+            return {"error": f"could not start {releases[0][:7]}: {err}"}
+        base_fail = sum(1 for r in base if not r["ok"] and r["status"] >= 500)
+        probes = [{"sha": releases[0], "reproduced": base_fail if not latency_mode else 0, "n": n}]
+        if n and base_fail / n > 0.5:
+            return {"external": True, "probes": probes, "first_bad": None}
+        need = max(2, -(-n // 4))
+
+        def bad(i):
+            res, e = self._probe(releases[i], self.base_port + 2, failing)
+            if res is None:
+                probes.append({"sha": releases[i], "error": e})
+                return True   # a release that cannot even start counts as bad
+            if latency_mode:
+                k = sum(1 for r, b in zip(res, base) if r["latency_ms"] > max(2 * b["latency_ms"], b["latency_ms"] + 150))
+            else:
+                k = sum(1 for r in res if not r["ok"])
+            probes.append({"sha": releases[i], "reproduced": k, "n": n})
+            return k >= need
+
+        lo, hi = 1, len(releases) - 1
+        if not bad(hi):
+            return {"probes": probes, "first_bad": None}
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if bad(mid):
+                hi = mid
+            else:
+                lo = mid + 1
+        return {"probes": probes, "first_bad": lo}
+
     # ---------------------------------------------------------- main
     def verify(self, current_sha, healthy_sha, failing, regression, candidate_path=None, latency_mode=False):
         """Replay `failing` (+ `regression` sample of previously successful requests)."""
