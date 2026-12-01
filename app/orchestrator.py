@@ -88,7 +88,7 @@ class Orchestrator:
         # 1. TRIAGE ------------------------------------------------------
         inc.emit("triage", "start", "Measuring failure rate and latency per endpoint")
         onset = T.onset(window_start) or window_start
-        before = T.endpoint_health(onset - 120, onset)
+        before = T.endpoint_health(max(onset - 120, window_start), onset)
         after = T.endpoint_health(onset, now + 1)
         affected = []
         for path, d in after.items():

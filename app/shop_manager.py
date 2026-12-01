@@ -200,8 +200,11 @@ class ShopManager:
 
     def trigger(self, name):
         sc = SCENARIOS[name]
+        was_healthy = self.current == self.healthy_sha and not self.profile
         self.reset()
         self.window_start = time.time()
+        if not was_healthy:
+            time.sleep(6)  # collect a clean healthy baseline after rolling back the previous incident
         branch = f"release-{uuid.uuid4().hex[:6]}"
         self.git("checkout", "-q", "-b", branch, self.healthy_sha)
         now = time.time()
