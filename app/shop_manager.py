@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -80,6 +81,7 @@ class ShopManager:
         self.rps = float(os.environ.get("SHOKO_RPS", "5"))
         self.active_scenario = None
         self.window_start = time.time()
+        self._local = threading.local()
 
     # ------------------------------------------------------------- setup
     def setup(self):
@@ -252,7 +254,7 @@ class ShopManager:
             return "GET", "/products", {"page": page, "size": 5}, None
         if kind == "search":
             if rnd.random() < profile.get("long_query_share", 0.0):
-                q = "a" * rnd.randint(22, 24) + "!"
+                q = "a" * rnd.randint(23, 25) + "!"
             else:
                 q = rnd.choice(["boots", "wool", "jacket", "shirt", "rain boots", "hat"])
             return "GET", "/search", {"q": q}, None
@@ -297,30 +299,43 @@ class ShopManager:
         latency = (time.perf_counter() - t0) * 1000
         return trace_id, status, latency, version, data
 
+    def _send_and_record(self, method, path, params, body, t0):
+        client = getattr(self._local, "client", None)
+        if client is None:
+            client = self._local.client = httpx.Client()
+        base = f"http://127.0.0.1:{self.active_port}"
+        trace_id, status, latency, version, data = self.send(client, method, path, params, body, base)
+        ok, note = self.client_check(path, status, data)
+        try:
+            con = sqlite3.connect(self.db, timeout=5)
+            con.execute("INSERT INTO client_requests VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        (t0, trace_id, method, path, json.dumps(params) if params else None,
+                         json.dumps(body) if body is not None else None, status, latency, int(ok), version, note))
+            con.commit()
+            con.close()
+        except sqlite3.Error:
+            pass
+
     def _traffic_loop(self):
+        """Open-loop traffic: requests start on schedule even if earlier ones are slow,
+        like real users (a hung request must not hide the next ones)."""
         rnd = random.Random(42)
-        client = httpx.Client()
+        pool = ThreadPoolExecutor(max_workers=8)
         last_prune = 0
         while self._traffic_on:
             t0 = time.time()
             method, path, params, body = self.make_request(rnd, self.profile)
-            base = f"http://127.0.0.1:{self.active_port}"
-            trace_id, status, latency, version, data = self.send(client, method, path, params, body, base)
-            ok, note = self.client_check(path, status, data)
-            try:
-                con = sqlite3.connect(self.db, timeout=5)
-                con.execute("INSERT INTO client_requests VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                            (t0, trace_id, method, path, json.dumps(params) if params else None,
-                             json.dumps(body) if body is not None else None, status, latency, int(ok), version, note))
-                if t0 - last_prune > 60:
-                    cutoff = t0 - 3600
+            pool.submit(self._send_and_record, method, path, params, body, t0)
+            if t0 - last_prune > 60:
+                try:
+                    con = sqlite3.connect(self.db, timeout=5)
                     for table in ("server_requests", "logs", "client_requests"):
-                        con.execute(f"DELETE FROM {table} WHERE ts < ?", (cutoff,))
-                    last_prune = t0
-                con.commit()
-                con.close()
-            except sqlite3.Error:
-                pass
+                        con.execute(f"DELETE FROM {table} WHERE ts < ?", (t0 - 3600,))
+                    con.commit()
+                    con.close()
+                except sqlite3.Error:
+                    pass
+                last_prune = t0
             time.sleep(max(0.0, 1.0 / self.rps - (time.time() - t0)))
 
     def start_traffic(self):
