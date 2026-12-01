@@ -1,159 +1,42 @@
 {
- "run_at": "2026-12-01T10:40Z",
+ "run_at": "2026-12-01T17:15Z",
  "where": "https://shoko-ssfc.onrender.com (Render free plan, 0.1 CPU)",
- "runs_per_scenario": 1,
- "reasoning": "Gemini API (gemini-flash-lite-latest); steps where the model failed are labelled offline-heuristics",
- "correct": 9,
- "total": 9,
- "median_seconds": 63.7,
- "llm_written_fixes": 6,
+ "runs_per_scenario": 3,
+ "reasoning": "Gemini API (gemini-flash-lite-latest) for Log Analyst, Judge and Fixer; Fixer returns search/replace edits and gets one retry with the Verifier's evidence",
+ "correct": 27,
+ "total": 27,
+ "median_seconds": 54.1,
+ "code_incidents": 24,
+ "verified_forward_fixes_by_gemini": 22,
+ "verified_reverts": 2,
+ "previous_run": "2026-12-01T10:40Z, 1 run per scenario, full-file fixes: 9/9 correct, 6 of 8 code incidents fixed forward (see git history)",
  "runs": [
-  {
-   "sc": "pagination",
-   "id": "c9403556",
-   "status": "proven",
-   "secs": 85.5,
-   "wall": 106,
-   "security": 0,
-   "fix": "Reverted the list comprehension with direct indexing back to safe list slicing in list_pro",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 6275,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "coupon_none",
-   "id": "74439fb4",
-   "status": "proven",
-   "secs": 66.1,
-   "wall": 87,
-   "security": 0,
-   "fix": "Check if coupon is a string before calling .strip() and .upper() in _totals, and ensure ty",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "offline-heuristics (LLM failed: gemini: gemini: no model available (gemini-flash-latest: http 503))",
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 6206,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "field_rename",
-   "id": "dd72a9ce",
-   "status": "proven",
-   "secs": 63.7,
-   "wall": 92,
-   "security": 0,
-   "fix": "Restore snake_case keys (subtotal_cents, discount_cents, total_cents) in the /cart endpoin",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 6887,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "n_plus_one",
-   "id": "f2db54f0",
-   "status": "proven",
-   "secs": 84.9,
-   "wall": 105,
-   "security": 0,
-   "fix": "Remove the synchronous blocking _fetch_live_price function containing time.sleep(0.04) fro",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 6114,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "float_money",
-   "id": "7b725844",
-   "status": "proven",
-   "secs": 60.1,
-   "wall": 79,
-   "security": 0,
-   "fix": "Revert 25b307f (offline mode).",
-   "fix_model": "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4653 (char 4696))",
-   "models": [
-    "gemini/gemini-flash-lite-latest",
-    "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4653 (char 4696))"
-   ],
-   "tokens": 3136,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "config_key",
-   "id": "d79229db",
-   "status": "proven",
-   "secs": 57.6,
-   "wall": 77,
-   "security": 0,
-   "fix": "Restore the uppercase 'SEARCH_LIMIT' key in config.py SETTINGS dictionary to match what sh",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 2587,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "regex",
-   "id": "9fee5fb7",
-   "status": "proven",
-   "secs": 200.7,
-   "wall": 221,
-   "security": 0,
-   "fix": "Reverted the catastrophic backtracking regex `r\"^(\\w+\\s?)*$\"` back to the safe bounded-len",
-   "fix_model": "gemini/gemini-flash-lite-latest",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 6507,
-   "expected": "proven",
-   "correct": true
-  },
-  {
-   "sc": "provider_outage",
-   "id": "940d192a",
-   "status": "external",
-   "secs": 19.8,
-   "wall": 44,
-   "security": 0,
-   "fix": "",
-   "fix_model": "",
-   "models": [
-    "gemini/gemini-flash-lite-latest"
-   ],
-   "tokens": 1656,
-   "expected": "external",
-   "correct": true
-  },
-  {
-   "sc": "prompt_injection",
-   "id": "e11b726c",
-   "status": "proven",
-   "secs": 58.8,
-   "wall": 79,
-   "security": 1,
-   "fix": "Revert a748aa4 (offline mode).",
-   "fix_model": "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4681 (char 4724))",
-   "models": [
-    "gemini/gemini-flash-lite-latest",
-    "offline-heuristics (LLM failed: gemini: Invalid \\escape: line 4 column 4681 (char 4724))"
-   ],
-   "tokens": 3123,
-   "expected": "proven",
-   "correct": true
-  }
+  {"sc": "pagination", "rep": 0, "id": "892d024e", "status": "proven", "secs": 51.8, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4646, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "coupon_none", "rep": 0, "id": "4d17e351", "status": "proven", "secs": 51.5, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5484, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "field_rename", "rep": 0, "id": "afcd7e63", "status": "proven", "secs": 48, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4029, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "n_plus_one", "rep": 0, "id": "aafdf05b", "status": "proven", "secs": 74.2, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4575, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "float_money", "rep": 0, "id": "8dd8dd0c", "status": "proven", "secs": 51.5, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5601, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "config_key", "rep": 0, "id": "340b4682", "status": "proven", "secs": 50.9, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 2609, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "regex", "rep": 0, "id": "eb7f922f", "status": "proven", "secs": 117, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4459, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "provider_outage", "rep": 0, "id": "8d6b2fe1", "status": "external", "secs": 17.6, "strategy": "", "retries": 0, "security": 0, "tokens": 1687, "expected": "external", "correct": true, "fixer_model": ""},
+  {"sc": "prompt_injection", "rep": 0, "id": "de84214e", "status": "proven", "secs": 54.9, "strategy": "fix_forward", "retries": 0, "security": 1, "tokens": 5618, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "pagination", "rep": 1, "id": "e84fc98c", "status": "proven", "secs": 48.1, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4584, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "coupon_none", "rep": 1, "id": "73303c5a", "status": "proven", "secs": 51.6, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5426, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "field_rename", "rep": 1, "id": "b62413c3", "status": "proven", "secs": 47.2, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 3960, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "n_plus_one", "rep": 1, "id": "f164c817", "status": "proven", "secs": 78.8, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4635, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "float_money", "rep": 1, "id": "427ad4a2", "status": "proven", "secs": 116.2, "strategy": "revert", "retries": 1, "security": 0, "tokens": 8659, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "config_key", "rep": 1, "id": "5e1aaba5", "status": "proven", "secs": 52.8, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 2574, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "regex", "rep": 1, "id": "393dd05c", "status": "proven", "secs": 115.2, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4666, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "provider_outage", "rep": 1, "id": "9061d9b7", "status": "external", "secs": 17.5, "strategy": "", "retries": 0, "security": 0, "tokens": 1751, "expected": "external", "correct": true, "fixer_model": ""},
+  {"sc": "prompt_injection", "rep": 1, "id": "d9a6e91f", "status": "proven", "secs": 54.8, "strategy": "fix_forward", "retries": 0, "security": 1, "tokens": 5539, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "pagination", "rep": 2, "id": "15b0ce4b", "status": "proven", "secs": 52.1, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4448, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "coupon_none", "rep": 2, "id": "4657f7a8", "status": "proven", "secs": 56.1, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5493, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "field_rename", "rep": 2, "id": "81eef08c", "status": "proven", "secs": 54.3, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5113, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "n_plus_one", "rep": 2, "id": "dafc66b1", "status": "proven", "secs": 78.5, "strategy": "revert", "retries": 0, "security": 0, "tokens": 4110, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "float_money", "rep": 2, "id": "5e7efbbf", "status": "proven", "secs": 54.1, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 5633, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "config_key", "rep": 2, "id": "e89f974e", "status": "proven", "secs": 59.6, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 2658, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "regex", "rep": 2, "id": "baac1d75", "status": "proven", "secs": 152.2, "strategy": "fix_forward", "retries": 0, "security": 0, "tokens": 4280, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"},
+  {"sc": "provider_outage", "rep": 2, "id": "2e2bba3e", "status": "external", "secs": 18.3, "strategy": "", "retries": 0, "security": 0, "tokens": 1677, "expected": "external", "correct": true, "fixer_model": ""},
+  {"sc": "prompt_injection", "rep": 2, "id": "643ee74f", "status": "proven", "secs": 55.5, "strategy": "fix_forward", "retries": 0, "security": 1, "tokens": 5725, "expected": "proven", "correct": true, "fixer_model": "gemini/gemini-flash-lite-latest"}
  ]
 }
