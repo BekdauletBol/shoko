@@ -136,6 +136,49 @@ python scripts/eval.py 3         # full evaluation
 
 Docker: `docker build -t shoko . && docker run -p 7860:7860 -e GEMINI_API_KEY=... shoko`
 
+## Use the proof on your own service
+
+The replay proof is not tied to the demo shop. `shoko_prove.py` (one file, needs only `httpx`) works with any HTTP service in any git repository: it checks out each release in its own git worktree, starts it with your command, and replays the requests that failed in production.
+
+```bash
+# find the first bad commit between a good release and HEAD
+python shoko_prove.py bisect --good v1.4 --bad HEAD --requests failed.jsonl \
+    --start "uvicorn app:app --port {port}"
+
+# prove a fix: failed requests must now answer like the good release, healthy ones must not change
+python shoko_prove.py verify --good v1.4 --candidate fix-branch --requests failed.jsonl \
+    --healthy ok.jsonl --start "uvicorn app:app --port {port}"
+```
+
+`failed.jsonl` has one request per line: `{"method": "POST", "path": "/cart", "body": {...}}` — export it from your access logs or traces. Real output on ShopLite's release-train scenario (three commits, the oldest one is bad):
+
+```
+### 証拠 Shoko replay proof — ✅
+First bad commit: 4fe4f40 perf: index product prices by id (Aigerim S.). 4 recorded requests replayed on 4 of 4 releases.
+| release | failed requests reproduced |
+| 6759116 | 0 |
+| 00a711b | 4 |
+| 84dec8f | 4 |
+| 4fe4f40 ← first bad | 4 |
+```
+
+It also runs as a GitHub Action, so a pull request that claims to fix an incident has to prove it:
+
+```yaml
+- uses: actions/checkout@v4
+  with: { fetch-depth: 0 }
+- uses: BekdauletBol/shoko@main
+  with:
+    mode: verify
+    good: v1.4
+    candidate: ${{ github.sha }}
+    requests: incidents/2026-12-01/failed.jsonl
+    healthy: incidents/2026-12-01/ok.jsonl
+    start: uvicorn app:app --port {port}
+```
+
+The report is written to the job summary; the step fails if the fix is not proven.
+
 ## Built during the hackathon
 
 All code in this repository — ShopLite, the scenarios, the agents and prompts, the verifier, the UI and the evaluation — was written from scratch between **1 and 7 December 2026**. The git history shows it.
