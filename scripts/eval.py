@@ -45,6 +45,8 @@ def run(manager, orch, names, runs, out_path=None):
                    "strategy": (r.get("fix") or {}).get("strategy"), "models": models,
                    "replay": (r.get("verification") or {}).get("candidate_matches"),
                    "replayed": (r.get("verification") or {}).get("replayed")}
+            if not row["correct"]:
+                row["debug"] = [f'{e["agent"]}: {e["message"][:220]}' for e in inc.events if e["kind"] in ("done", "error")]
             results.append(row)
             print(json.dumps(row), flush=True)
     summary = {

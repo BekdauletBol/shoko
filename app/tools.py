@@ -53,27 +53,17 @@ class Tools:
             d["fail_rate"] = round(d["fail"] / d["n"], 3) if d["n"] else 0
         return out
 
-    def onset(self, since, bucket=5):
-        """Return the start of the first bucket where failures or latency jump."""
-        rows = self.q("SELECT ts, client_ok, latency_ms FROM client_requests WHERE ts>=? ORDER BY ts", (since,))
-        if not rows:
-            return None
-        buckets = {}
-        for r in rows:
-            b = int(r["ts"] // bucket) * bucket
-            d = buckets.setdefault(b, [0, 0, []])
-            d[0] += 1
-            d[1] += 1 - r["client_ok"]
-            d[2].append(r["latency_ms"])
-        for b in sorted(buckets):
-            n, fail, lat = buckets[b]
-            slow = sum(1 for x in lat if x > 600)
-            if (fail >= 2 and fail / n >= 0.15) or (slow >= 2 and slow / n >= 0.2):
-                # precise onset: the first bad request inside that bucket
-                for r in rows:
-                    if int(r["ts"] // bucket) * bucket == b and (not r["client_ok"] or r["latency_ms"] > 600):
-                        return r["ts"]
-                return b
+    def onset(self, since, window=15, min_bad=3):
+        """First failing (or very slow) request that is followed by at least
+        `min_bad` bad requests within `window` seconds: one stray error is noise."""
+        rows = self.q("SELECT ts FROM client_requests WHERE ts>=? AND (client_ok=0 OR latency_ms>600) ORDER BY ts", (since,))
+        ts = [r["ts"] for r in rows]
+        for i, t in enumerate(ts):
+            j = i
+            while j < len(ts) and ts[j] <= t + window:
+                j += 1
+            if j - i >= min_bad:
+                return t
         return None
 
     def deploys(self, start, end):
