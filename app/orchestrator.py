@@ -291,35 +291,56 @@ class Orchestrator:
         files_now = {f: T.read_file(current, f) for f in culprit["files"] if f.endswith(".py")}
 
         def offline_fix():
-            return {"strategy": "revert", "files": {}, "explanation": f'Revert {culprit["short"]} (offline mode).',
+            return {"strategy": "revert", "edits": [], "explanation": f'Revert {culprit["short"]} (offline mode).',
                     "pr_title": f'Revert "{culprit["message"]}"'}
 
-        fix, model = self._llm(inc, "fixer",
+        fixer_system = (
             "You are the Fixer. Write the smallest change that fixes the root cause while keeping the intent of the commit. "
-            "Return JSON: {strategy: fix_forward|revert, files: {path: FULL new file content}, explanation, pr_title}. "
-            "Only include files you change. If a safe forward fix is unclear, use strategy 'revert' with empty files.",
-            f"Root cause: {chosen['claim']}\nEvidence for: {chosen.get('evidence_for')}\n\nCommit diff:\n{culprit['diff']}\n\n"
-            f"Current content of changed files:\n" + "\n".join(f"=== {p} ===\n{c}" for p, c in files_now.items() if c) +
-            f"\n\nError signature: {logs.get('primary_signature')}",
-            offline_fix)
-        attempts = []
-        if fix.get("strategy") == "fix_forward" and fix.get("files"):
-            attempts.append(("fix_forward", fix))
-        attempts.append(("revert", {"strategy": "revert", "files": {}, "explanation": f'Revert {culprit["short"]}',
-                                    "pr_title": f'Revert "{culprit["message"]}"'}))
-        inc.emit("fixer", "done", fix.get("explanation", ""), {"strategy": fix.get("strategy"), "pr_title": fix.get("pr_title")}, model)
+            "Return JSON: {strategy: fix_forward|revert, edits: [{file, find, replace}], explanation, pr_title}. "
+            "Each edit replaces one exact snippet: 'find' must be copied verbatim from the current file (including "
+            "indentation) and must occur exactly once; keep each snippet to a few lines. "
+            "If a safe forward fix is unclear, use strategy 'revert' with no edits.")
+        fixer_user = (f"Root cause: {chosen['claim']}\nEvidence for: {chosen.get('evidence_for')}\n\nCommit diff:\n{culprit['diff']}\n\n"
+                      f"Current content of changed files:\n" + "\n".join(f"=== {p} ===\n{c}" for p, c in files_now.items() if c) +
+                      f"\n\nError signature: {logs.get('primary_signature')}")
 
-        # 8. VERIFIER ------------------------------------------------------
-        for strategy, f in attempts:
+        def build_files(fix):
+            """Apply search/replace edits (or legacy full files) and check the result compiles."""
+            if fix.get("files") and not fix.get("edits"):
+                new = {p: c for p, c in fix["files"].items() if p in files_now}
+            else:
+                new = {}
+                for e in fix.get("edits") or []:
+                    path = e.get("file")
+                    src = new.get(path, files_now.get(path))
+                    if src is None:
+                        return None, f"edit targets a file outside the commit: {path}"
+                    find, repl = e.get("find") or "", e.get("replace")
+                    if repl is None or not find:
+                        return None, f"edit for {path} is missing 'find' or 'replace'"
+                    n = src.count(find)
+                    if n != 1:
+                        return None, f"'find' snippet occurs {n} times in {path}, it must occur exactly once: {find[:120]!r}"
+                    new[path] = src.replace(find, repl, 1)
+            if not new:
+                return None, "no edits"
+            for path, code in new.items():
+                try:
+                    compile(code, path, "exec")
+                except SyntaxError as exc:
+                    return None, f"{path} does not compile: {exc.msg} (line {exc.lineno})"
+            return new, None
+
+        def verify_candidate(strategy, f, files=None):
             inc.emit("verifier", "start", f"Verifying the {strategy.replace('_', ' ')}: replaying {len(failing)} failed requests + {len(regression)} healthy ones, running tests")
             try:
                 if strategy == "revert":
                     path, sha, diff = self.verifier.make_candidate(current, revert_sha=culprit["sha"])
                 else:
-                    path, sha, diff = self.verifier.make_candidate(current, files=f["files"])
+                    path, sha, diff = self.verifier.make_candidate(current, files=files)
             except Exception as exc:
                 inc.emit("verifier", "fail", f"Could not apply the {strategy}: {exc}")
-                continue
+                return None, f"could not apply: {exc}"
             rep = self.verifier.verify(current, healthy, failing, regression, path, latency_mode)
             rep["diff"] = diff[:6000]
             rep["strategy"] = strategy
@@ -332,7 +353,39 @@ class Orchestrator:
                 result.update({"status": "proven", "fix": {"strategy": strategy, "diff": diff[:6000], "pr_title": f.get("pr_title"),
                                                            "explanation": f.get("explanation"), "candidate_sha": sha},
                                "verification": rep, "culprit": {k: culprit[k] for k in ("sha", "short", "message", "author")}})
+                return True, None
+            # evidence for the Fixer's next attempt
+            if rep.get("error"):
+                why = rep["error"][-600:]
+            else:
+                bad = [s for s in rep.get("samples", []) if not s.get("match")][:3]
+                why = (f'{rep.get("candidate_matches", 0)}/{len(failing)} failed requests fixed, {rep.get("regression_matches", 0)}/{len(regression)} '
+                       f'healthy unchanged, tests: {rep.get("tests", {}).get("summary", "-")}. Mismatches: {json.dumps(bad)[:600]}')
+            return False, why
+
+        # 8. FIXER <-> VERIFIER loop: the Fixer gets the Verifier's evidence back once before Shoko falls back to a revert
+        feedback, model = None, None
+        for attempt in range(2):
+            user = fixer_user + (f"\n\nYour previous patch was rejected. Evidence from the sandbox:\n{feedback}\nFix the patch." if feedback else "")
+            fix, model = self._llm(inc, "fixer", fixer_system, user, offline_fix)
+            if fix.get("strategy") != "fix_forward":
+                inc.emit("fixer", "done", fix.get("explanation") or "Forward fix unclear: proposing a revert.", {"strategy": "revert"}, model)
+                break
+            files, err = build_files(fix)
+            if err:
+                inc.emit("fixer", "done" if attempt else "retry", f"Patch rejected before the sandbox: {err}", {"strategy": "fix_forward"}, model)
+                feedback = err
+                continue
+            inc.emit("fixer", "done", fix.get("explanation", ""), {"strategy": "fix_forward", "pr_title": fix.get("pr_title")}, model)
+            ok, feedback = verify_candidate("fix_forward", fix, files)
+            if ok:
                 return self._finish(inc, result)
+            if attempt == 0:
+                inc.emit("fixer", "start", "Revising the patch with the Verifier's evidence")
+        revert = {"strategy": "revert", "explanation": f'Revert {culprit["short"]}', "pr_title": f'Revert "{culprit["message"]}"'}
+        ok, _ = verify_candidate("revert", revert)
+        if ok:
+            return self._finish(inc, result)
         result["status"] = "inconclusive"
         inc.emit("verifier", "done", "No candidate fix survived verification. Shoko proposes nothing and hands over to a human.")
         return self._finish(inc, result)
