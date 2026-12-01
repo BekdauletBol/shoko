@@ -222,18 +222,29 @@ class ShopManager:
                 self._edit(self.repo, path, old, new)
             sha = self._commit(sc["decoy"]["message"], TEAM[2], now - 60)
             self.deploy(sha)
+        culprit = None
+        if sc.get("commits"):
+            # a release train: several commits go out in one deploy
+            shas = []
+            for i, c in enumerate(sc["commits"]):
+                for path, old, new in c["edits"]:
+                    self._edit(self.repo, path, old, new)
+                shas.append(self._commit(c["message"], TEAM[c["author"]], now - 120 + 40 * i))
+            culprit = shas[sc["culprit"]]
+            self.deploy(shas[-1])
         if sc["message"]:
             for path, old, new in sc["edits"]:
                 self._edit(self.repo, path, old, new)
             sha = self._commit(sc["message"], TEAM[1], now)
             self.deploy(sha)
+            culprit = sha
         self.git("checkout", "-q", "main")
         self.active_scenario = name
         self.profile = dict(sc.get("traffic", {}))
         if sc["expected"]["kind"] == "external":
             time.sleep(1.5)
             self.set_provider(False)
-        return {"scenario": name, "deployed": self.current}
+        return {"scenario": name, "deployed": self.current, "culprit": culprit}
 
     # ------------------------------------------------------------- traffic
     def make_request(self, rnd, profile):
