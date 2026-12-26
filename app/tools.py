@@ -116,6 +116,11 @@ class Tools:
         return self.q("SELECT ts, trace_id, method, path, query, body, status, latency_ms, note FROM client_requests "
                       "WHERE ts>=? AND ts<? AND latency_ms>? ORDER BY ts DESC LIMIT ?", (start, end, threshold_ms, limit))
 
+    def observed_requests(self, start, end, limit=150):
+        """Distinct requests real clients sent: the vocabulary for the Verifier's neighbour probes."""
+        return self.q("SELECT method, path, query, body FROM client_requests WHERE ts>=? AND ts<? "
+                      "GROUP BY method, path, query, body ORDER BY MAX(ts) DESC LIMIT ?", (start, end, limit))
+
     # ------------------------------------------------------------ git
     def commit_info(self, sha):
         fmt = self.m.git("show", "-s", "--format=%H%n%an%n%ad%n%s", "--date=iso", sha).splitlines()

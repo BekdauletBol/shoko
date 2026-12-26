@@ -196,6 +196,7 @@ class Orchestrator:
             failing = T.failed_requests(onset, now + 1, 30)
         failing = [f for f in failing if f["trace_id"]][:30]
         regression = T.ok_requests(onset - 120, now + 1, 15)
+        observed = T.observed_requests(onset - 120, now + 1)
         bisect = None
         if len(changes) >= 2 and failing:
             # several commits went live: find the first one that breaks the failed requests
@@ -382,13 +383,15 @@ class Orchestrator:
             except Exception as exc:
                 inc.emit("verifier", "fail", f"Could not apply the {strategy}: {exc}")
                 return None, f"could not apply: {exc}"
-            rep = self.verifier.verify(current, healthy, failing, regression, path, latency_mode)
+            rep = self.verifier.verify(current, healthy, failing, regression, path, latency_mode, observed)
             rep["diff"] = diff[:6000]
             rep["strategy"] = strategy
             ok = rep.get("passed")
+            pr = rep.get("probes")
             inc.emit("verifier", "pass" if ok else "fail",
                      f'{"PROVEN" if ok else "Rejected"}: {rep.get("candidate_matches", 0)}/{len(failing)} failed requests now behave like the last healthy '
-                     f'release, {rep.get("regression_matches", 0)}/{len(regression)} healthy requests unchanged, tests: {rep.get("tests", {}).get("summary", "-")}',
+                     f'release, {rep.get("regression_matches", 0)}/{len(regression)} healthy requests unchanged, tests: {rep.get("tests", {}).get("summary", "-")}' +
+                     (f', {pr["asked"] - pr["bad"]}/{pr["asked"]} new requests hold up' if pr else ""),
                      rep)
             if ok:
                 result.update({"status": "proven", "fix": {"strategy": strategy, "diff": diff[:6000], "pr_title": f.get("pr_title"),
@@ -402,6 +405,9 @@ class Orchestrator:
                 bad = [s for s in rep.get("samples", []) if not s.get("match")][:3]
                 why = (f'{rep.get("candidate_matches", 0)}/{len(failing)} failed requests fixed, {rep.get("regression_matches", 0)}/{len(regression)} '
                        f'healthy unchanged, tests: {rep.get("tests", {}).get("summary", "-")}. Mismatches: {json.dumps(bad)[:600]}')
+                if pr and pr["bad"]:
+                    why = ("The recorded requests pass, but requests that production has not sent yet do not. Fix the cause, not only the "
+                           f'recorded cases: {json.dumps([s for s in pr["samples"] if s["verdict"] != "intended"][:3])[:900]}')
             return False, why
 
         # 8. FIXER <-> VERIFIER loop: the Fixer gets the Verifier's evidence back once before Shoko falls back to a revert

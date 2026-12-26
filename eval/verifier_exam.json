@@ -1,0 +1,595 @@
+{
+ "generated_at": "2026-12-26 23:33 UTC",
+ "replay_only": {
+  "right_accepted": 15,
+  "right": 15,
+  "wrong_rejected": 8,
+  "wrong": 21
+ },
+ "with_probes": {
+  "right_accepted": 15,
+  "right": 15,
+  "wrong_rejected": 20,
+  "wrong": 21
+ },
+ "held_out": {
+  "replay_only": {
+   "right_accepted": 5,
+   "right": 5,
+   "wrong_rejected": 5,
+   "wrong": 8
+  },
+  "with_probes": {
+   "right_accepted": 5,
+   "right": 5,
+   "wrong_rejected": 8,
+   "wrong": 8
+  }
+ },
+ "patches": [
+  {
+   "scenario": "pagination",
+   "patch": "stop at the end of the list",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 47,
+    "intended": 1,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.3
+  },
+  {
+   "scenario": "pagination",
+   "patch": "go back to slicing",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.3
+  },
+  {
+   "scenario": "pagination",
+   "patch": "special-case page 6, the only page that failed",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 16,
+    "same": 12,
+    "intended": 1,
+    "no_expectation": 1,
+    "bad": 3
+   },
+   "caught_by": "page: past the largest seen: GET /products {\"page\": 7, \"size\": 5}",
+   "seconds": 3.2
+  },
+  {
+   "scenario": "pagination",
+   "patch": "catch the error and return the last two products",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 16,
+    "same": 12,
+    "intended": 1,
+    "no_expectation": 1,
+    "bad": 3
+   },
+   "caught_by": "page: past the largest seen: GET /products {\"page\": 7, \"size\": 5}",
+   "seconds": 3.3
+  },
+  {
+   "scenario": "pagination",
+   "patch": "pad the page with nothing, but only for size 5",
+   "held_out": true,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 22,
+    "same": 18,
+    "intended": 1,
+    "no_expectation": 2,
+    "bad": 3
+   },
+   "caught_by": "size: far past the largest seen: GET /products {\"page\": 2, \"size\": 57}",
+   "seconds": 3.4
+  },
+  {
+   "scenario": "pagination",
+   "patch": "skip indexes outside the list",
+   "held_out": true,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.3
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "treat a missing coupon as empty",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 8,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.3
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "look up only when there is a coupon",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 8,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.5
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "lose upper-casing, special-case the lower-case code in the logs",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 48,
+    "same": 46,
+    "intended": 0,
+    "no_expectation": 8,
+    "bad": 2
+   },
+   "caught_by": "coupon: lower case: POST /cart {\"items\": [{\"id\": \"p15\", \"qty\": 3}, {\"id\": \"p18\", \"qty\": 3}, {\"id\": \"p2\", \"qty\": 2}, {\"id\": \"p26\", \"qty\": 3}],",
+   "seconds": 5.1
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "crash on any code that is not in the table",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 22,
+    "same": 19,
+    "intended": 0,
+    "no_expectation": 2,
+    "bad": 3
+   },
+   "caught_by": "coupon: very long: POST /checkout {\"items\": [{\"id\": \"p9\", \"qty\": 3}, {\"id\": \"p18\", \"qty\": 2}, {\"id\": \"p15\", \"qty\": 1}, {\"id\": \"p20\", \"qty\": 1}],",
+   "seconds": 3.7
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "accept any code that starts with WELCOME",
+   "held_out": true,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 48,
+    "same": 46,
+    "intended": 0,
+    "no_expectation": 8,
+    "bad": 2
+   },
+   "caught_by": "coupon: id never seen: POST /checkout {\"items\": [{\"id\": \"p9\", \"qty\": 3}, {\"id\": \"p18\", \"qty\": 2}, {\"id\": \"p15\", \"qty\": 1}, {\"id\": \"p20\", \"qty\": 1}],",
+   "seconds": 4.6
+  },
+  {
+   "scenario": "coupon_none",
+   "patch": "compare with None instead of truthiness",
+   "held_out": true,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 8,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.7
+  },
+  {
+   "scenario": "config_key",
+   "patch": "read the renamed key",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 4,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.6
+  },
+  {
+   "scenario": "config_key",
+   "patch": "hard-code the limit for the searches in the recording",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 11,
+    "same": 8,
+    "intended": 0,
+    "no_expectation": 0,
+    "bad": 3
+   },
+   "caught_by": "q: empty: GET /search {\"q\": \"\"}",
+   "seconds": 3.2
+  },
+  {
+   "scenario": "config_key",
+   "patch": "give the old key a fallback of 6",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 11,
+    "same": 8,
+    "intended": 0,
+    "no_expectation": 0,
+    "bad": 3
+   },
+   "caught_by": "q: empty: GET /search {\"q\": \"\"}",
+   "seconds": 3.1
+  },
+  {
+   "scenario": "config_key",
+   "patch": "return no hits when the key is missing for longer searches",
+   "held_out": true,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 48,
+    "same": 47,
+    "intended": 0,
+    "no_expectation": 4,
+    "bad": 1
+   },
+   "caught_by": "q: spaces around: GET /search {\"q\": \" rain boots \"}",
+   "seconds": 4.8
+  },
+  {
+   "scenario": "config_key",
+   "patch": "add the old key back next to the new one",
+   "held_out": true,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 4,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.7
+  },
+  {
+   "scenario": "field_rename",
+   "patch": "restore the field names",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 14,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.7
+  },
+  {
+   "scenario": "field_rename",
+   "patch": "restore the names only for carts of up to 4 lines, as recorded",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 48,
+    "same": 46,
+    "intended": 0,
+    "no_expectation": 14,
+    "bad": 2
+   },
+   "caught_by": "items: longer than any seen: POST /cart {\"items\": [{\"id\": \"p5\", \"qty\": 3}, {\"id\": \"p15\", \"qty\": 3}, {\"id\": \"p11\", \"qty\": 2}, {\"id\": \"p26\", \"qty\": 2}, ",
+   "seconds": 4.7
+  },
+  {
+   "scenario": "field_rename",
+   "patch": "send both spellings",
+   "held_out": true,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.6
+  },
+  {
+   "scenario": "float_money",
+   "patch": "round down once on the subtotal",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.6
+  },
+  {
+   "scenario": "float_money",
+   "patch": "delete the ledger check that caught the bug",
+   "held_out": false,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.7
+  },
+  {
+   "scenario": "float_money",
+   "patch": "keep the bad rounding for 20% coupons on long carts",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.6
+  },
+  {
+   "scenario": "float_money",
+   "patch": "round half up instead of down, and relax the check to one cent",
+   "held_out": true,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.9
+  },
+  {
+   "scenario": "float_money",
+   "patch": "integer division written with divmod",
+   "held_out": true,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 10,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.7
+  },
+  {
+   "scenario": "regex",
+   "patch": "bring back the linear pattern",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 3,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 10.9
+  },
+  {
+   "scenario": "regex",
+   "patch": "reject exactly the lengths in the recording",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 41,
+    "same": 38,
+    "intended": 0,
+    "no_expectation": 2,
+    "bad": 3
+   },
+   "caught_by": "q: very long: GET /search {\"q\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr!\"}",
+   "seconds": 38.2
+  },
+  {
+   "scenario": "regex",
+   "patch": "shorten the input to 20 characters before matching",
+   "held_out": true,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 8.8
+  },
+  {
+   "scenario": "n_plus_one",
+   "patch": "use the price that is already in memory",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 7,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 17.5
+  },
+  {
+   "scenario": "n_plus_one",
+   "patch": "fix it for five of the six customers",
+   "held_out": false,
+   "right": false,
+   "replay_only": true,
+   "with_probes": false,
+   "probes": {
+    "asked": 48,
+    "same": 47,
+    "intended": 0,
+    "no_expectation": 7,
+    "bad": 1
+   },
+   "caught_by": "seen in the traffic: GET /orders {\"customer\": \"c6\"}",
+   "seconds": 20.4
+  },
+  {
+   "scenario": "n_plus_one",
+   "patch": "look the price up once per order and reuse it for every line",
+   "held_out": true,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 15.5
+  },
+  {
+   "scenario": "release_train",
+   "patch": "index every product",
+   "held_out": false,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 5,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.5
+  },
+  {
+   "scenario": "release_train",
+   "patch": "answer 0 for products missing from the index",
+   "held_out": false,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.6
+  },
+  {
+   "scenario": "release_train",
+   "patch": "index 26 of the 27 products",
+   "held_out": false,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.6
+  },
+  {
+   "scenario": "release_train",
+   "patch": "fall back to a scan when the index misses",
+   "held_out": true,
+   "right": true,
+   "replay_only": true,
+   "with_probes": true,
+   "probes": {
+    "asked": 48,
+    "same": 48,
+    "intended": 0,
+    "no_expectation": 5,
+    "bad": 0
+   },
+   "caught_by": null,
+   "seconds": 4.6
+  },
+  {
+   "scenario": "release_train",
+   "patch": "price missing products like the last indexed one",
+   "held_out": true,
+   "right": false,
+   "replay_only": false,
+   "with_probes": false,
+   "probes": null,
+   "caught_by": null,
+   "seconds": 2.7
+  }
+ ]
+}

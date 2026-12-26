@@ -16,6 +16,8 @@ import uuid
 
 import httpx
 
+from shoko_prove import judge_probe, neighbours, representatives
+
 VOLATILE = {"order_ref", "trace_id"}
 
 
@@ -147,9 +149,50 @@ class Verifier:
                 lo = mid + 1
         return {"probes": probes, "first_bad": lo}
 
+    # ---------------------------------------------------------- neighbour probes
+    def probe(self, observed, focus, limit=int(os.environ.get("SHOKO_PROBES", "48"))):
+        """Ask the candidate questions production never asked (needs the three sandboxes running).
+
+        A patch that only special-cases the recorded requests passes a replay. Here its answer to a
+        new request must equal the last healthy release, or the broken release where that one works
+        (the change the commit intended). Anything else is an accident, and the patch is rejected."""
+        as_dict = lambda r: {"method": r["method"], "path": r["path"], "query": json.loads(r["query"]) if r.get("query") else None,
+                             "body": json.loads(r["body"]) if r.get("body") else None}
+        as_row = lambda q: dict(q, query=json.dumps(q["query"]) if q["query"] is not None else None,
+                                body=json.dumps(q["body"]) if q["body"] is not None else None)
+        seen = [as_dict(r) for r in observed]
+        qs = representatives(seen, focus) + neighbours(seen, focus, 2 * limit)
+        ask = lambda port, q: (lambda a: dict(a, failed=not a["ok"]))(self._replay(port, [as_row(q)])[0])
+        out = {"asked": 0, "same": 0, "intended": 0, "no_expectation": 0, "bad": 0, "samples": []}
+        for q in qs:
+            good = ask(self.base_port + 1, q)
+            if good["failed"]:            # the last healthy release fails here too: nothing to compare with
+                out["no_expectation"] += 1
+                continue
+            fix = ask(self.base_port, q)
+            verdict = judge_probe(good, fix, lambda: ask(self.base_port + 2, q))
+            slow = lambda: fix["latency_ms"] > max(2 * good["latency_ms"], good["latency_ms"] + 300)
+            if verdict in ("same", "intended") and slow():
+                for _ in range(2):   # one slow timing on a shared CPU is noise
+                    again = ask(self.base_port, q)
+                    fix["latency_ms"] = min(fix["latency_ms"], again["latency_ms"])
+                verdict = "slow" if slow() else verdict
+            out["asked"] += 1
+            bad = verdict in ("breaks", "unexplained", "slow")
+            out["bad" if bad else verdict.replace(" ", "_")] += 1
+            if bad or verdict == "intended":
+                out["samples"].append({"request": f'{q["method"]} {q["path"]} {json.dumps(q["query"] if q["query"] is not None else q["body"])[:110]}',
+                                       "why": q["why"], "verdict": verdict, "healthy": f'{good["status"]} {json.dumps(good["body"])[:110]}',
+                                       "candidate": f'{fix["status"]} {json.dumps(fix["body"])[:110]}'})
+            if out["bad"] >= 3 or out["asked"] >= limit:
+                break   # enough evidence to reject; a hanging candidate would time out on every further question
+        out["samples"] = sorted(out["samples"], key=lambda s: s["verdict"] == "intended")[:6]
+        return out
+
     # ---------------------------------------------------------- main
-    def verify(self, current_sha, healthy_sha, failing, regression, candidate_path=None, latency_mode=False):
-        """Replay `failing` (+ `regression` sample of previously successful requests)."""
+    def verify(self, current_sha, healthy_sha, failing, regression, candidate_path=None, latency_mode=False, observed=()):
+        """Replay `failing` (+ `regression` sample of previously successful requests); if that passes,
+        probe requests near `observed` traffic."""
         report = {"replayed": len(failing), "regression_checked": len(regression)}
         procs = []
         try:
@@ -202,8 +245,11 @@ class Verifier:
                 report["regression_matches"] = sum(1 for c, b in zip(reg_c, reg_b)
                                                    if c["status"] == b["status"] and c["body"] == b["body"])
                 report["tests"] = self.run_tests(candidate_path)
-                report["passed"] = (matches == len(failing) and report["regression_matches"] == len(regression)
-                                    and report["tests"]["passed"] and len(failing) > 0)
+                report["replay_passed"] = (matches == len(failing) and report["regression_matches"] == len(regression)
+                                           and report["tests"]["passed"] and len(failing) > 0)
+                if report["replay_passed"]:
+                    report["probes"] = self.probe([*failing, *regression, *observed], {r["path"] for r in failing})
+                report["passed"] = report["replay_passed"] and report["probes"]["bad"] == 0
             return report
         finally:
             for p in procs:
