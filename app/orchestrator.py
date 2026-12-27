@@ -389,6 +389,8 @@ class Orchestrator:
             ok = rep.get("passed")
             pr = rep.get("probes")
             inc.emit("verifier", "pass" if ok else "fail",
+                     (f'Rejected: {rep["fail_on_previous_release"]}/{len(failing)} of these requests also fail on the previous release, so answering '
+                      "like it does is not a fix. " if 2 * rep.get("fail_on_previous_release", 0) > len(failing) else "") +
                      f'{"PROVEN" if ok else "Rejected"}: {rep.get("candidate_matches", 0)}/{len(failing)} failed requests now behave like the last healthy '
                      f'release, {rep.get("regression_matches", 0)}/{len(regression)} healthy requests unchanged, tests: {rep.get("tests", {}).get("summary", "-")}' +
                      ("" if not pr else f', {pr["new"]} requests production never sent also hold up' if not pr["bad"] else
