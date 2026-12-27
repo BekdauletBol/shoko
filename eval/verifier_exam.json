@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27 00:03 UTC",
+ "generated_at": "2026-12-27 00:18 UTC",
  "replay_only": {
   "right_accepted": 15,
   "right": 15,
@@ -9,7 +9,7 @@
  "with_probes": {
   "right_accepted": 15,
   "right": 15,
-  "wrong_rejected": 20,
+  "wrong_rejected": 21,
   "wrong": 21
  },
  "held_out": {
@@ -36,13 +36,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 53,
     "intended": 1,
     "no_expectation": 9,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.3
+   "seconds": 4.4
   },
   {
    "scenario": "pagination",
@@ -53,13 +54,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
     "no_expectation": 9,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.2
+   "seconds": 4.5
   },
   {
    "scenario": "pagination",
@@ -70,13 +72,14 @@
    "with_probes": false,
    "probes": {
     "asked": 16,
+    "new": 10,
     "same": 12,
     "intended": 1,
     "no_expectation": 1,
     "bad": 3
    },
    "caught_by": "page: past the largest seen: GET /products {\"page\": 7, \"size\": 5}",
-   "seconds": 2.8
+   "seconds": 3.1
   },
   {
    "scenario": "pagination",
@@ -87,13 +90,14 @@
    "with_probes": false,
    "probes": {
     "asked": 16,
+    "new": 10,
     "same": 12,
     "intended": 1,
     "no_expectation": 1,
     "bad": 3
    },
    "caught_by": "page: past the largest seen: GET /products {\"page\": 7, \"size\": 5}",
-   "seconds": 3.1
+   "seconds": 3.3
   },
   {
    "scenario": "pagination",
@@ -103,14 +107,15 @@
    "replay_only": true,
    "with_probes": false,
    "probes": {
-    "asked": 22,
-    "same": 18,
+    "asked": 23,
+    "new": 17,
+    "same": 19,
     "intended": 1,
     "no_expectation": 2,
     "bad": 3
    },
    "caught_by": "size: far past the largest seen: GET /products {\"page\": 1, \"size\": 57}",
-   "seconds": 3.1
+   "seconds": 3.4
   },
   {
    "scenario": "pagination",
@@ -121,13 +126,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
     "no_expectation": 9,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.2
+   "seconds": 4.5
   },
   {
    "scenario": "coupon_none",
@@ -137,14 +143,15 @@
    "replay_only": true,
    "with_probes": true,
    "probes": {
-    "asked": 60,
-    "same": 58,
-    "intended": 2,
-    "no_expectation": 15,
+    "asked": 61,
+    "new": 48,
+    "same": 61,
+    "intended": 0,
+    "no_expectation": 16,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.9
+   "seconds": 5.1
   },
   {
    "scenario": "coupon_none",
@@ -154,14 +161,15 @@
    "replay_only": true,
    "with_probes": true,
    "probes": {
-    "asked": 60,
-    "same": 58,
-    "intended": 2,
-    "no_expectation": 15,
+    "asked": 61,
+    "new": 48,
+    "same": 61,
+    "intended": 0,
+    "no_expectation": 16,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 5.0
+   "seconds": 4.8
   },
   {
    "scenario": "coupon_none",
@@ -171,14 +179,15 @@
    "replay_only": true,
    "with_probes": false,
    "probes": {
-    "asked": 60,
-    "same": 56,
-    "intended": 2,
-    "no_expectation": 15,
+    "asked": 61,
+    "new": 48,
+    "same": 59,
+    "intended": 0,
+    "no_expectation": 16,
     "bad": 2
    },
-   "caught_by": "coupon: lower case: POST /cart {\"items\": [{\"id\": \"p15\", \"qty\": 3}, {\"id\": \"p18\", \"qty\": 3}, {\"id\": \"p2\", \"qty\": 2}, {\"id\": \"p26\", \"qty\": 3}],",
-   "seconds": 4.6
+   "caught_by": "coupon: lower case: POST /cart {\"items\": [{\"id\": \"p26\", \"qty\": 3}], \"coupon\": \"winter20\"}",
+   "seconds": 4.8
   },
   {
    "scenario": "coupon_none",
@@ -188,14 +197,15 @@
    "replay_only": true,
    "with_probes": false,
    "probes": {
-    "asked": 21,
-    "same": 18,
+    "asked": 22,
+    "new": 9,
+    "same": 19,
     "intended": 0,
     "no_expectation": 2,
     "bad": 3
    },
-   "caught_by": "coupon: very long: POST /checkout {\"items\": [{\"id\": \"p26\", \"qty\": 3}, {\"id\": \"p24\", \"qty\": 1}, {\"id\": \"p9\", \"qty\": 1}, {\"id\": \"p26\", \"qty\": 3}],",
-   "seconds": 3.2
+   "caught_by": "coupon: very long: POST /checkout {\"items\": [{\"id\": \"p27\", \"qty\": 2}, {\"id\": \"p26\", \"qty\": 2}, {\"id\": \"p24\", \"qty\": 2}], \"coupon\": \"aaaaaaaaaaaa",
+   "seconds": 3.5
   },
   {
    "scenario": "coupon_none",
@@ -205,14 +215,15 @@
    "replay_only": true,
    "with_probes": false,
    "probes": {
-    "asked": 60,
-    "same": 56,
-    "intended": 2,
-    "no_expectation": 15,
+    "asked": 61,
+    "new": 48,
+    "same": 59,
+    "intended": 0,
+    "no_expectation": 16,
     "bad": 2
    },
-   "caught_by": "coupon: id never seen: POST /cart {\"items\": [{\"id\": \"p10\", \"qty\": 2}], \"coupon\": \"WELCOME11\"}",
-   "seconds": 4.7
+   "caught_by": "coupon: id never seen: POST /checkout {\"items\": [{\"id\": \"p16\", \"qty\": 1}, {\"id\": \"p11\", \"qty\": 2}], \"coupon\": \"WELCOME11\"}",
+   "seconds": 5.0
   },
   {
    "scenario": "coupon_none",
@@ -222,14 +233,15 @@
    "replay_only": true,
    "with_probes": true,
    "probes": {
-    "asked": 60,
-    "same": 58,
-    "intended": 2,
-    "no_expectation": 15,
+    "asked": 61,
+    "new": 48,
+    "same": 61,
+    "intended": 0,
+    "no_expectation": 16,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.4
+   "seconds": 4.9
   },
   {
    "scenario": "config_key",
@@ -240,13 +252,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
-    "no_expectation": 7,
+    "no_expectation": 8,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.2
+   "seconds": 4.7
   },
   {
    "scenario": "config_key",
@@ -257,13 +270,14 @@
    "with_probes": false,
    "probes": {
     "asked": 11,
+    "new": 5,
     "same": 8,
     "intended": 0,
     "no_expectation": 0,
     "bad": 3
    },
    "caught_by": "q: empty: GET /search {\"q\": \"\"}",
-   "seconds": 2.8
+   "seconds": 3.2
   },
   {
    "scenario": "config_key",
@@ -274,13 +288,14 @@
    "with_probes": false,
    "probes": {
     "asked": 11,
+    "new": 5,
     "same": 8,
     "intended": 0,
     "no_expectation": 0,
     "bad": 3
    },
    "caught_by": "q: empty: GET /search {\"q\": \"\"}",
-   "seconds": 2.9
+   "seconds": 3.2
   },
   {
    "scenario": "config_key",
@@ -291,13 +306,14 @@
    "with_probes": false,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 53,
     "intended": 0,
-    "no_expectation": 7,
+    "no_expectation": 8,
     "bad": 1
    },
    "caught_by": "q: spaces around: GET /search {\"q\": \" rain boots \"}",
-   "seconds": 4.2
+   "seconds": 4.7
   },
   {
    "scenario": "config_key",
@@ -308,13 +324,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
-    "no_expectation": 7,
+    "no_expectation": 8,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.1
+   "seconds": 4.8
   },
   {
    "scenario": "field_rename",
@@ -325,13 +342,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
-    "no_expectation": 16,
+    "no_expectation": 17,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.2
+   "seconds": 4.7
   },
   {
    "scenario": "field_rename",
@@ -342,13 +360,14 @@
    "with_probes": false,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 52,
     "intended": 0,
-    "no_expectation": 16,
+    "no_expectation": 17,
     "bad": 2
    },
-   "caught_by": "items: longer than any seen: POST /cart {\"items\": [{\"id\": \"p2\", \"qty\": 3}, {\"id\": \"p2\", \"qty\": 3}, {\"id\": \"p2\", \"qty\": 3}, {\"id\": \"p2\", \"qty\": 3}, {\"i",
-   "seconds": 4.3
+   "caught_by": "items: longer than any seen: POST /cart {\"items\": [{\"id\": \"p5\", \"qty\": 3}, {\"id\": \"p15\", \"qty\": 3}, {\"id\": \"p11\", \"qty\": 2}, {\"id\": \"p26\", \"qty\": 2}, ",
+   "seconds": 4.7
   },
   {
    "scenario": "field_rename",
@@ -359,7 +378,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 2.3
+   "seconds": 2.9
   },
   {
    "scenario": "float_money",
@@ -370,13 +389,14 @@
    "with_probes": true,
    "probes": {
     "asked": 60,
+    "new": 48,
     "same": 60,
     "intended": 0,
-    "no_expectation": 15,
+    "no_expectation": 14,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.3
+   "seconds": 5.1
   },
   {
    "scenario": "float_money",
@@ -387,7 +407,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 2.3
+   "seconds": 2.5
   },
   {
    "scenario": "float_money",
@@ -395,16 +415,17 @@
    "held_out": false,
    "right": false,
    "replay_only": true,
-   "with_probes": true,
+   "with_probes": false,
    "probes": {
     "asked": 60,
-    "same": 60,
+    "new": 48,
+    "same": 59,
     "intended": 0,
-    "no_expectation": 15,
-    "bad": 0
+    "no_expectation": 14,
+    "bad": 1
    },
-   "caught_by": null,
-   "seconds": 4.3
+   "caught_by": "items: longer than any seen: POST /cart {\"items\": [{\"id\": \"p16\", \"qty\": 3}, {\"id\": \"p21\", \"qty\": 3}, {\"id\": \"p16\", \"qty\": 3}, {\"id\": \"p21\", \"qty\": 3},",
+   "seconds": 4.9
   },
   {
    "scenario": "float_money",
@@ -415,7 +436,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 2.4
+   "seconds": 2.8
   },
   {
    "scenario": "float_money",
@@ -426,13 +447,14 @@
    "with_probes": true,
    "probes": {
     "asked": 60,
+    "new": 48,
     "same": 60,
     "intended": 0,
-    "no_expectation": 15,
+    "no_expectation": 14,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.3
+   "seconds": 4.7
   },
   {
    "scenario": "regex",
@@ -442,14 +464,15 @@
    "replay_only": true,
    "with_probes": true,
    "probes": {
-    "asked": 74,
-    "same": 74,
+    "asked": 78,
+    "new": 48,
+    "same": 78,
     "intended": 0,
-    "no_expectation": 12,
+    "no_expectation": 14,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 6.0
+   "seconds": 12.2
   },
   {
    "scenario": "regex",
@@ -459,14 +482,15 @@
    "replay_only": true,
    "with_probes": false,
    "probes": {
-    "asked": 38,
-    "same": 35,
+    "asked": 40,
+    "new": 10,
+    "same": 37,
     "intended": 0,
     "no_expectation": 2,
     "bad": 3
    },
-   "caught_by": "q: very long: GET /search {\"q\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr!\"}",
-   "seconds": 33.9
+   "caught_by": "q: very long: GET /search {\"q\": \"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh!\"}",
+   "seconds": 40.0
   },
   {
    "scenario": "regex",
@@ -477,7 +501,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 3.6
+   "seconds": 9.1
   },
   {
    "scenario": "n_plus_one",
@@ -488,13 +512,14 @@
    "with_probes": true,
    "probes": {
     "asked": 54,
+    "new": 48,
     "same": 54,
     "intended": 0,
-    "no_expectation": 9,
+    "no_expectation": 10,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 16.9
+   "seconds": 17.0
   },
   {
    "scenario": "n_plus_one",
@@ -505,7 +530,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 18.0
+   "seconds": 22.1
   },
   {
    "scenario": "n_plus_one",
@@ -516,7 +541,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 15.2
+   "seconds": 14.5
   },
   {
    "scenario": "release_train",
@@ -527,13 +552,14 @@
    "with_probes": true,
    "probes": {
     "asked": 66,
+    "new": 48,
     "same": 66,
     "intended": 0,
     "no_expectation": 13,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 4.6
+   "seconds": 5.0
   },
   {
    "scenario": "release_train",
@@ -544,7 +570,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 2.5
+   "seconds": 2.6
   },
   {
    "scenario": "release_train",
@@ -566,13 +592,14 @@
    "with_probes": true,
    "probes": {
     "asked": 66,
+    "new": 48,
     "same": 66,
     "intended": 0,
     "no_expectation": 13,
     "bad": 0
    },
    "caught_by": null,
-   "seconds": 5.0
+   "seconds": 4.9
   },
   {
    "scenario": "release_train",
@@ -583,7 +610,7 @@
    "with_probes": false,
    "probes": null,
    "caught_by": null,
-   "seconds": 2.5
+   "seconds": 2.6
   }
  ]
 }

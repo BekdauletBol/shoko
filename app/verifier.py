@@ -249,7 +249,9 @@ class Verifier:
                                                    if c["status"] == b["status"] and c["body"] == b["body"])
                 report["tests"] = self.run_tests(candidate_path)
                 report["replay_passed"] = (matches == len(failing) and report["regression_matches"] == len(regression)
-                                           and report["tests"]["passed"] and len(failing) > 0)
+                                           and report["tests"]["passed"] and len(failing) > 0
+                                           # answering 500 like the previous release did is not a fix
+                                           and 2 * report["fail_on_previous_release"] <= len(failing))
                 if report["replay_passed"]:
                     code = [self.m.git("show", f"{healthy_sha}:{f}") for f in self.m.git("ls-tree", "-r", "--name-only", healthy_sha).split()
                             if f.endswith(".py") and "test" not in f]

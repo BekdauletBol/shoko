@@ -406,6 +406,8 @@ class Orchestrator:
                 bad = [s for s in rep.get("samples", []) if not s.get("match")][:3]
                 why = (f'{rep.get("candidate_matches", 0)}/{len(failing)} failed requests fixed, {rep.get("regression_matches", 0)}/{len(regression)} '
                        f'healthy unchanged, tests: {rep.get("tests", {}).get("summary", "-")}. Mismatches: {json.dumps(bad)[:600]}')
+                if 2 * rep.get("fail_on_previous_release", 0) > len(failing):
+                    why = "The same requests also fail on the previous release, so no code change can be proven to fix them."
                 if pr and pr["bad"]:
                     why = ("The recorded requests pass, but requests that production has not sent yet do not. Fix the cause, not only the "
                            f'recorded cases: {json.dumps([s for s in pr["samples"] if s["verdict"] != "intended"][:3])[:900]}')

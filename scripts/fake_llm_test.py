@@ -7,6 +7,7 @@ all tested end to end.
 
     python scripts/fake_llm_test.py misquote   first patch quotes code that is not there
     python scripts/fake_llm_test.py overfit    first patch passes the replay but only fits the recording
+    python scripts/fake_llm_test.py blame      the Judge blames a harmless commit during an outage: nothing may be "proven"
 """
 import json
 import os
@@ -41,6 +42,8 @@ def fake(system, user):
              "evidence_for": [], "evidence_against": ["0% fail on previous release"], "confidence": 0.1}],
             "verdict": "H1", "reasoning": "replay differential", "security_notes": []}) + "\n```", "fake/model", 200
     if "Fixer" in system:
+        if MODE == "blame":
+            return json.dumps({"strategy": "revert", "edits": [], "explanation": "Revert the docs change.", "pr_title": "Revert"}), "fake/model", 300
         if "previous patch was rejected" in user:
             rejections.append(user.split("Evidence from the sandbox:", 1)[1])
         elif MODE == "overfit":
@@ -66,7 +69,7 @@ m.deploy(m.healthy_sha)
 m.start_traffic()
 time.sleep(5)
 o = Orchestrator(m)
-info = m.trigger("prompt_injection")
+info = m.trigger("provider_outage" if MODE == "blame" else "prompt_injection")
 time.sleep(14)
 inc = o.start(m.window_start, wait=True)
 for e in inc.events:
@@ -79,5 +82,7 @@ probed = [e for e in inc.events if e["agent"] == "verifier" and e["kind"] == "fa
 ok = r["status"] == "proven" and r["fix"]["strategy"] == "fix_forward" and r["culprit"]["sha"] == info["deployed"] and len(rejections) == 1
 if MODE == "overfit":   # the replay alone would have accepted the first patch
     ok = ok and len(probed) == 1 and "production has not sent" in rejections[0]
+if MODE == "blame":
+    ok = r["status"] == "inconclusive" and "fix" not in r and any(e["agent"] == "verifier" and e["kind"] == "fail" for e in inc.events)
 print("OK" if ok else "FAILED")
 sys.exit(not ok)

@@ -431,6 +431,11 @@ def cmd_verify(args):
     good_sha, base, err = run_release(args, args.good, all_reqs)
     if err:
         sys.exit(f"the good release does not start: {err}")
+    broken = failed(args, base[:len(reqs)])
+    if broken:   # "500 like before" is not a fix
+        r = reqs[broken[0]]
+        return report(args, False, f"NOT PROVEN: {len(broken)}/{len(reqs)} of these requests also fail on {good_sha[:7]} (--good), e.g. "
+                      f"`{describe(r)}` answers {base[broken[0]]['status']}. Pick a release where they work, or check the service's start command and environment.", [])
     cand_sha, cand, err = run_release(args, args.candidate, all_reqs)
     if err:
         return report(args, False, f"The candidate {cand_sha[:7]} does not start: {err}", [])

@@ -17,5 +17,7 @@ jobs:
         run: python scripts/fake_llm_test.py overfit
       - name: The Fixer's first patch misquotes the code
         run: python scripts/fake_llm_test.py misquote
+      - name: The Judge blames a harmless commit during an outage, nothing may be proven
+        run: python scripts/fake_llm_test.py blame
       - name: Exam with patches whose answer is known
         run: python scripts/exam_verifier.py pagination coupon_none config_key release_train
