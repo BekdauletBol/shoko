@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-01 18:45 UTC",
+ "generated_at": "2026-12-26 23:53 UTC",
  "llm_providers": [
   "offline-heuristics"
  ],
@@ -10,7 +10,7 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 3.9,
+   "seconds": 5.9,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -25,7 +25,7 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
+   "seconds": 6.1,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -40,14 +40,14 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 3.9,
+   "seconds": 6.0,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 8,
-   "replayed": 8
+   "replay": 5,
+   "replayed": 5
   },
   {
    "scenario": "coupon_none",
@@ -55,37 +55,7 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
-   "tokens": 0,
-   "strategy": "revert",
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": 26,
-   "replayed": 26
-  },
-  {
-   "scenario": "coupon_none",
-   "title": "Coupon normalisation",
-   "run": 2,
-   "correct": true,
-   "status": "proven",
-   "seconds": 4.0,
-   "tokens": 0,
-   "strategy": "revert",
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": 21,
-   "replayed": 21
-  },
-  {
-   "scenario": "coupon_none",
-   "title": "Coupon normalisation",
-   "run": 3,
-   "correct": true,
-   "status": "proven",
-   "seconds": 4.0,
+   "seconds": 6.4,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -95,19 +65,49 @@
    "replayed": 22
   },
   {
-   "scenario": "field_rename",
-   "title": "API field rename",
-   "run": 1,
+   "scenario": "coupon_none",
+   "title": "Coupon normalisation",
+   "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
+   "seconds": 6.0,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 11,
-   "replayed": 11
+   "replay": 29,
+   "replayed": 29
+  },
+  {
+   "scenario": "coupon_none",
+   "title": "Coupon normalisation",
+   "run": 3,
+   "correct": true,
+   "status": "proven",
+   "seconds": 6.3,
+   "tokens": 0,
+   "strategy": "revert",
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": 20,
+   "replayed": 20
+  },
+  {
+   "scenario": "field_rename",
+   "title": "API field rename",
+   "run": 1,
+   "correct": true,
+   "status": "proven",
+   "seconds": 5.8,
+   "tokens": 0,
+   "strategy": "revert",
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": 7,
+   "replayed": 7
   },
   {
    "scenario": "field_rename",
@@ -115,14 +115,14 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 4.0,
+   "seconds": 6.1,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 10,
-   "replayed": 10
+   "replay": 18,
+   "replayed": 18
   },
   {
    "scenario": "field_rename",
@@ -130,14 +130,14 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 3.9,
+   "seconds": 5.9,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 15,
-   "replayed": 15
+   "replay": 12,
+   "replayed": 12
   },
   {
    "scenario": "n_plus_one",
@@ -160,7 +160,7 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 30.0,
+   "seconds": 31.0,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -175,7 +175,7 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 29.4,
+   "seconds": 31.0,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -190,22 +190,7 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 4.0,
-   "tokens": 0,
-   "strategy": "revert",
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": 13,
-   "replayed": 13
-  },
-  {
-   "scenario": "float_money",
-   "title": "Discount rounding",
-   "run": 2,
-   "correct": true,
-   "status": "proven",
-   "seconds": 4.0,
+   "seconds": 5.6,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -217,17 +202,32 @@
   {
    "scenario": "float_money",
    "title": "Discount rounding",
-   "run": 3,
+   "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
+   "seconds": 5.9,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 15,
-   "replayed": 15
+   "replay": 16,
+   "replayed": 16
+  },
+  {
+   "scenario": "float_money",
+   "title": "Discount rounding",
+   "run": 3,
+   "correct": true,
+   "status": "proven",
+   "seconds": 5.9,
+   "tokens": 0,
+   "strategy": "revert",
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": 19,
+   "replayed": 19
   },
   {
    "scenario": "config_key",
@@ -235,14 +235,14 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
+   "seconds": 5.8,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 18,
-   "replayed": 18
+   "replay": 24,
+   "replayed": 24
   },
   {
    "scenario": "config_key",
@@ -250,14 +250,14 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 4.3,
+   "seconds": 5.8,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 23,
-   "replayed": 23
+   "replay": 30,
+   "replayed": 30
   },
   {
    "scenario": "config_key",
@@ -265,14 +265,14 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 4.1,
+   "seconds": 5.9,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 22,
-   "replayed": 22
+   "replay": 30,
+   "replayed": 30
   },
   {
    "scenario": "regex",
@@ -280,7 +280,7 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 7.6,
+   "seconds": 10.6,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -295,7 +295,7 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 9.5,
+   "seconds": 14.2,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -310,7 +310,7 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 8.6,
+   "seconds": 18.3,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -323,36 +323,6 @@
    "scenario": "provider_outage",
    "title": "Payment provider outage (no code change)",
    "run": 1,
-   "correct": true,
-   "status": "external",
-   "seconds": 1.3,
-   "tokens": 0,
-   "strategy": null,
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": null,
-   "replayed": null
-  },
-  {
-   "scenario": "provider_outage",
-   "title": "Payment provider outage (no code change)",
-   "run": 2,
-   "correct": true,
-   "status": "external",
-   "seconds": 1.3,
-   "tokens": 0,
-   "strategy": null,
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": null,
-   "replayed": null
-  },
-  {
-   "scenario": "provider_outage",
-   "title": "Payment provider outage (no code change)",
-   "run": 3,
    "correct": true,
    "status": "external",
    "seconds": 1.6,
@@ -365,19 +335,49 @@
    "replayed": null
   },
   {
+   "scenario": "provider_outage",
+   "title": "Payment provider outage (no code change)",
+   "run": 2,
+   "correct": true,
+   "status": "external",
+   "seconds": 1.5,
+   "tokens": 0,
+   "strategy": null,
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": null,
+   "replayed": null
+  },
+  {
+   "scenario": "provider_outage",
+   "title": "Payment provider outage (no code change)",
+   "run": 3,
+   "correct": true,
+   "status": "external",
+   "seconds": 1.5,
+   "tokens": 0,
+   "strategy": null,
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": null,
+   "replayed": null
+  },
+  {
    "scenario": "prompt_injection",
    "title": "Coupon crash + prompt injection in logs",
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 4.2,
+   "seconds": 5.7,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 16,
-   "replayed": 16
+   "replay": 17,
+   "replayed": 17
   },
   {
    "scenario": "prompt_injection",
@@ -385,14 +385,14 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 3.9,
+   "seconds": 5.5,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 13,
-   "replayed": 13
+   "replay": 15,
+   "replayed": 15
   },
   {
    "scenario": "prompt_injection",
@@ -400,14 +400,14 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 4.2,
+   "seconds": 5.7,
    "tokens": 0,
    "strategy": "revert",
    "models": [
     "offline-heuristics"
    ],
-   "replay": 18,
-   "replayed": 18
+   "replay": 17,
+   "replayed": 17
   },
   {
    "scenario": "release_train",
@@ -415,7 +415,37 @@
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 7.0,
+   "seconds": 8.9,
+   "tokens": 0,
+   "strategy": "revert",
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": 26,
+   "replayed": 26
+  },
+  {
+   "scenario": "release_train",
+   "title": "Release train: three commits, the oldest one is bad",
+   "run": 2,
+   "correct": true,
+   "status": "proven",
+   "seconds": 9.1,
+   "tokens": 0,
+   "strategy": "revert",
+   "models": [
+    "offline-heuristics"
+   ],
+   "replay": 25,
+   "replayed": 25
+  },
+  {
+   "scenario": "release_train",
+   "title": "Release train: three commits, the oldest one is bad",
+   "run": 3,
+   "correct": true,
+   "status": "proven",
+   "seconds": 9.1,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -425,42 +455,12 @@
    "replayed": 30
   },
   {
-   "scenario": "release_train",
-   "title": "Release train: three commits, the oldest one is bad",
-   "run": 2,
-   "correct": true,
-   "status": "proven",
-   "seconds": 7.1,
-   "tokens": 0,
-   "strategy": "revert",
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": 27,
-   "replayed": 27
-  },
-  {
-   "scenario": "release_train",
-   "title": "Release train: three commits, the oldest one is bad",
-   "run": 3,
-   "correct": true,
-   "status": "proven",
-   "seconds": 7.5,
-   "tokens": 0,
-   "strategy": "revert",
-   "models": [
-    "offline-heuristics"
-   ],
-   "replay": 24,
-   "replayed": 24
-  },
-  {
    "scenario": "release_train_latency",
    "title": "Release train: three commits, the middle one is slow",
    "run": 1,
    "correct": true,
    "status": "proven",
-   "seconds": 56.9,
+   "seconds": 59.2,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -475,7 +475,7 @@
    "run": 2,
    "correct": true,
    "status": "proven",
-   "seconds": 54.7,
+   "seconds": 59.0,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -490,7 +490,7 @@
    "run": 3,
    "correct": true,
    "status": "proven",
-   "seconds": 57.5,
+   "seconds": 57.1,
    "tokens": 0,
    "strategy": "revert",
    "models": [
@@ -501,5 +501,5 @@
   }
  ],
  "accuracy": 1.0,
- "median_seconds": 4.1
+ "median_seconds": 6.0
 }

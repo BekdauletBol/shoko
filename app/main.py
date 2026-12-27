@@ -153,6 +153,11 @@ def eval_results():
         return json.load(f)
 
 
+@app.get("/replay.json")
+def replay():
+    return FileResponse(os.path.join(os.path.dirname(HERE), "docs", "replay.json"))
+
+
 @app.get("/")
 def index():
     return FileResponse(os.path.join(HERE, "static", "index.html"))

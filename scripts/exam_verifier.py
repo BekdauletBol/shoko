@@ -129,7 +129,7 @@ def main(names):
             v.cleanup(path)
             p = r.get("probes") or {}
             row = {"scenario": name, "patch": what, "held_out": held_out, "right": right, "replay_only": bool(r.get("replay_passed")), "with_probes": bool(r.get("passed")),
-                   "probes": {k: p.get(k) for k in ("asked", "same", "intended", "no_expectation", "bad")} if p else None,
+                   "probes": {k: p.get(k) for k in ("asked", "new", "same", "intended", "no_expectation", "bad")} if p else None,
                    "caught_by": next((f'{s["why"]}: {s["request"]}' for s in p.get("samples", []) if s["verdict"] != "intended"), None), "seconds": round(time.time() - t0, 1)}
             rows.append(row)
             print(json.dumps(row), flush=True)
@@ -147,3 +147,5 @@ if __name__ == "__main__":
         with open(os.path.join(ROOT, "eval", "verifier_exam.json"), "w") as f:
             json.dump(out, f, indent=1, ensure_ascii=False)
     print("replay only", out["replay_only"], "\nwith probes", out["with_probes"], "\nheld out   ", out["held_out"])
+    surprises = [r for r in out["patches"] if r["with_probes"] != r["right"] and "long carts" not in r["patch"]]   # one known miss, see README
+    sys.exit(bool(surprises))

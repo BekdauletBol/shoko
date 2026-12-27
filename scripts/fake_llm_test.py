@@ -4,6 +4,9 @@ A scripted fake provider answers like a model would (short shas, a forward
 fix as a full file, a hostile instruction echoed from the logs) so the
 parsing, the commit matching, the fix-forward sandbox and the verifier are
 all tested end to end.
+
+    python scripts/fake_llm_test.py misquote   first patch quotes code that is not there
+    python scripts/fake_llm_test.py overfit    first patch passes the replay but only fits the recording
 """
 import json
 import os
@@ -16,6 +19,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import llm  # noqa: E402
 from app.orchestrator import Orchestrator  # noqa: E402
 from app.shop_manager import ShopManager  # noqa: E402
+
+
+MODE = sys.argv[1] if len(sys.argv) > 1 else "misquote"
+rejections = []
 
 
 def fake(system, user):
@@ -34,7 +41,13 @@ def fake(system, user):
              "evidence_for": [], "evidence_against": ["0% fail on previous release"], "confidence": 0.1}],
             "verdict": "H1", "reasoning": "replay differential", "security_notes": []}) + "\n```", "fake/model", 200
     if "Fixer" in system:
-        if "previous patch was rejected" not in user:
+        if "previous patch was rejected" in user:
+            rejections.append(user.split("Evidence from the sandbox:", 1)[1])
+        elif MODE == "overfit":
+            return json.dumps({"strategy": "fix_forward", "edits": [{"file": "shop.py", "find": "    code = coupon.strip().upper()\n",
+                               "replace": "    code = (coupon or \"\").strip()\n    code = \"WELCOME10\" if code == \"welcome10\" else code\n"}],
+                               "explanation": "Handles every coupon in the logs.", "pr_title": "x"}), "fake/model", 300
+        else:
             # first answer: a snippet that is not in the file, like a model misquoting the code
             return json.dumps({"strategy": "fix_forward", "edits": [{"file": "shop.py", "find": "code = coupon.strip().upper()  # normalise",
                                "replace": "code = (coupon or '').strip().upper()"}], "explanation": "first try", "pr_title": "x"}), "fake/model", 300
@@ -62,3 +75,9 @@ r = inc.result
 print("status", r["status"], "strategy", (r.get("fix") or {}).get("strategy"), "culprit ok", (r.get("culprit") or {}).get("sha") == info["deployed"], "tokens", r["tokens"])
 print(r.get("fix", {}).get("diff", "")[:600])
 m.stop()
+probed = [e for e in inc.events if e["agent"] == "verifier" and e["kind"] == "fail" and (e["data"] or {}).get("replay_passed")]
+ok = r["status"] == "proven" and r["fix"]["strategy"] == "fix_forward" and r["culprit"]["sha"] == info["deployed"] and len(rejections) == 1
+if MODE == "overfit":   # the replay alone would have accepted the first patch
+    ok = ok and len(probed) == 1 and "production has not sent" in rejections[0]
+print("OK" if ok else "FAILED")
+sys.exit(not ok)

@@ -21,6 +21,7 @@ Exit code 0 means proven / found, 1 means not proven, 2 means a usage or setup e
 Writes a Markdown report to --report (handy as a pull-request comment in CI).
 """
 import argparse
+import ast
 import itertools
 import json
 import os
@@ -83,6 +84,7 @@ def _put(node, path, value):
 
 
 DROP = object()
+FEW = 8   # a text field with at most this many different values in the traffic is treated as an enumeration
 
 
 def _field(path):
@@ -129,7 +131,7 @@ def _representative(url, reqs, pool, at_least=6, at_most=16):
         for part in ("query", "body"):
             for path, v in _leaves(r.get(part) or {}):
                 f = _field(path)
-                few = not isinstance(v, (dict, list)) and len(set(map(str, pool.get((url, part, f), [])))) <= 6
+                few = not isinstance(v, (dict, list)) and len(set(map(str, pool.get((url, part, f), [])))) <= FEW
                 new.add((part, f, str(v) if few else ""))
         (chosen if new - covered else spare).append(r)
         covered |= new
@@ -152,6 +154,38 @@ def representatives(observed, focus):
     pool, out = _pool(observed), []
     for url in sorted(focus):
         out += [dict(r, why="seen in the traffic") for r in _representative(url, [r for r in observed if r["path"] == url], pool)]
+    return out
+
+
+def siblings_in_code(observed, sources, focus=(), limit=12):
+    """Values the traffic has not shown yet but the code knows: if a field's value is a key or an item of a
+    constant table (COUPONS = {"WELCOME10": 10, "WINTER20": 20}), ask about the rest of that table too."""
+    tables = []
+    for src in sources:
+        try:
+            nodes = list(ast.walk(ast.parse(src)))
+        except SyntaxError:
+            continue
+        for n in nodes:
+            items = n.keys if isinstance(n, ast.Dict) else n.elts if isinstance(n, (ast.List, ast.Set, ast.Tuple)) else []
+            words = {i.value for i in items if isinstance(i, ast.Constant) and isinstance(i.value, str)}
+            if 1 < len(words) <= 50:
+                tables.append(words)
+    pool, out, done = _pool(observed), [], set()
+    for r in observed:
+        if focus and r["path"] not in focus:
+            continue
+        for part in ("query", "body"):
+            for path, v in _leaves(r.get(part) or {}):
+                if not isinstance(v, str):
+                    continue
+                f = (r["path"], part, _field(path))
+                for w in sorted(set().union(*[t for t in tables if v in t]) - {x for x in pool[f] if isinstance(x, str)}):
+                    if (f, w) not in done and len(out) < limit:
+                        done.add((f, w))
+                        q = {k: r.get(k) for k in ("method", "path", "query", "body")}
+                        q[part] = _put(r[part], path, w)
+                        out.append(dict(q, why=f"{'.'.join(map(str, _field(path)))}: known to the code, not seen in the traffic"))
     return out
 
 
@@ -192,7 +226,7 @@ def neighbours(observed, focus=(), limit=48, seed=7):
                             name = ".".join(str(k) for k in _field(path)).replace(".*", "[]")
                             q["why"] = f"{name}: {kind}"
                             # a field with a handful of values is an enumeration: ask about each value
-                            each = v if kind.endswith("case") and len(set(map(str, seen))) <= 6 else ""
+                            each = v if kind.endswith("case") and len(set(map(str, seen))) <= FEW else ""
                             buckets.setdefault((url in focus or not focus, url, part, _field(path), kind, each), []).append(q)
     # fields that production never sent together
     for (method, url), reqs in samples.items():

@@ -16,7 +16,7 @@ import uuid
 
 import httpx
 
-from shoko_prove import judge_probe, neighbours, representatives
+from shoko_prove import judge_probe, neighbours, representatives, siblings_in_code
 
 VOLATILE = {"order_ref", "trace_id"}
 
@@ -150,7 +150,7 @@ class Verifier:
         return {"probes": probes, "first_bad": lo}
 
     # ---------------------------------------------------------- neighbour probes
-    def probe(self, observed, focus, limit=int(os.environ.get("SHOKO_PROBES", "48"))):
+    def probe(self, observed, focus, limit=int(os.environ.get("SHOKO_PROBES", "48")), sources=()):
         """Ask the candidate questions production never asked (needs the three sandboxes running).
 
         A patch that only special-cases the recorded requests passes a replay. Here its answer to a
@@ -161,9 +161,11 @@ class Verifier:
         as_row = lambda q: dict(q, query=json.dumps(q["query"]) if q["query"] is not None else None,
                                 body=json.dumps(q["body"]) if q["body"] is not None else None)
         seen = [as_dict(r) for r in observed]
-        qs = representatives(seen, focus) + neighbours(seen, focus, 2 * limit)
+        # real requests and values from the code's own tables come on top of the budget for new questions
+        known = representatives(seen, focus) + (extra := siblings_in_code(seen, sources, focus))
+        qs, limit = known + neighbours(seen + extra, focus, 2 * limit), limit + len(known)
         ask = lambda port, q: (lambda a: dict(a, failed=not a["ok"]))(self._replay(port, [as_row(q)])[0])
-        out = {"asked": 0, "same": 0, "intended": 0, "no_expectation": 0, "bad": 0, "samples": []}
+        out = {"asked": 0, "new": 0, "same": 0, "intended": 0, "no_expectation": 0, "bad": 0, "samples": []}
         for q in qs:
             good = ask(self.base_port + 1, q)
             if good["failed"]:            # the last healthy release fails here too: nothing to compare with
@@ -178,6 +180,7 @@ class Verifier:
                     fix["latency_ms"] = min(fix["latency_ms"], again["latency_ms"])
                 verdict = "slow" if slow() else verdict
             out["asked"] += 1
+            out["new"] += q["why"] != "seen in the traffic"
             bad = verdict in ("breaks", "unexplained", "slow")
             out["bad" if bad else verdict.replace(" ", "_")] += 1
             if bad or verdict == "intended":
@@ -248,7 +251,9 @@ class Verifier:
                 report["replay_passed"] = (matches == len(failing) and report["regression_matches"] == len(regression)
                                            and report["tests"]["passed"] and len(failing) > 0)
                 if report["replay_passed"]:
-                    report["probes"] = self.probe([*failing, *regression, *observed], {r["path"] for r in failing})
+                    code = [self.m.git("show", f"{healthy_sha}:{f}") for f in self.m.git("ls-tree", "-r", "--name-only", healthy_sha).split()
+                            if f.endswith(".py") and "test" not in f]
+                    report["probes"] = self.probe([*failing, *regression, *observed], {r["path"] for r in failing}, sources=code)
                 report["passed"] = report["replay_passed"] and report["probes"]["bad"] == 0
             return report
         finally:

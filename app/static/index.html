@@ -18,8 +18,8 @@ html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--
 a{color:var(--indigo)}
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;min-height:100vh}
-@media (max-width:900px){.wrap{grid-template-columns:1fr}}
+.wrap{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,7fr);min-height:100vh}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
 
 /* left: the live service */
 .live{padding:32px 32px 40px;border-right:1px solid var(--line);position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
@@ -39,6 +39,7 @@ canvas{width:100%;height:150px;display:block}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--ink-2);margin-top:6px}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:4px;margin-right:6px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.actions:empty,.actions[hidden]{display:none}
 .btn{border:0;border-radius:8px;padding:12px 18px;font-weight:700}
 .btn-break{background:var(--ink);color:#fff}
 .btn-break:hover{background:#2A3550}
@@ -54,6 +55,8 @@ h2{font:700 16px/1.3 var(--sans);margin:26px 0 10px}
 .llm{font-size:13px;color:var(--ink-2);margin-top:22px}
 
 /* right: the case file */
+.live,.case{min-width:0}
+@media (max-width:700px){.case table{display:block;overflow-x:auto}.live{padding:24px 20px}.step-msg,.hyp,.verdict{overflow-wrap:anywhere}}
 .case{padding:32px clamp(20px,4vw,56px) 80px;max-width:980px}
 .case-empty h2{font:800 30px/1.25 var(--serif);margin:8px 0 12px}
 .case-empty p{max-width:62ch;color:var(--ink-2)}
@@ -112,6 +115,7 @@ td code{font:12px var(--mono)}
 @media (max-width:700px){.seal{position:static;margin:0 0 12px auto;transform:rotate(-8deg)}}
 .facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0;font-size:14px;color:var(--ink-2)}
 .facts b{color:var(--ink);font-size:18px;display:block}
+a.btn{text-decoration:none;display:inline-block}
 .approve{background:var(--matcha);color:#fff}
 .err{color:var(--shu);font-size:14px;min-height:1.4em}
 .foot{margin-top:40px;font-size:13px;color:var(--ink-2)}
@@ -121,7 +125,7 @@ td code{font:12px var(--mono)}
 <div class="wrap">
   <section class="live" aria-label="Live service">
     <div class="mark"><h1>Shoko</h1><span lang="ja">証拠</span></div>
-    <p class="tag">AI on-call that doesn't ask you to trust it: it finds the change that broke production and proves the fix by replaying the requests that failed.</p>
+    <p class="tag">AI on-call that doesn't ask you to trust it: it finds the change that broke production and proves the fix on the requests that failed, and on dozens that production never sent.</p>
 
     <div class="svc">
       <div class="svc-head">
@@ -140,6 +144,7 @@ td code{font:12px var(--mono)}
       </select>
       <button class="btn btn-quiet" id="resetBtn">Restore healthy release</button>
     </div>
+    <div class="actions" id="recActions"></div>
     <p class="hint">Shoko isn't told which change you picked. It only sees what an on-call engineer would: metrics, logs, deploys and git.</p>
     <p class="err" id="err" role="status"></p>
 
@@ -155,7 +160,7 @@ td code{font:12px var(--mono)}
       <div class="how">
         <div><b>Investigate</b><p>Triage, logs, deploys and the failing code are read with read-only tools.</p></div>
         <div><b>Doubt</b><p>The Judge weighs evidence for and against each hypothesis, and may answer “not proven”.</p></div>
-        <div><b>Prove</b><p>The fix is replayed against the failed requests and the tests before a human sees it.</p></div>
+        <div><b>Prove</b><p>The fix must answer the failed requests, and dozens of new ones production never sent, like the last healthy release.</p></div>
       </div>
     </div>
     <div id="file" hidden>
@@ -164,7 +169,7 @@ td code{font:12px var(--mono)}
       <ol class="steps" id="steps"></ol>
       <div id="verdictBox"></div>
     </div>
-    <p class="foot">Open source · <a href="https://github.com/BekdauletBol/shoko">GitHub</a> · <a href="/api/eval">evaluation results</a></p>
+    <p class="foot">Open source · <a href="https://github.com/BekdauletBol/shoko">GitHub</a> · <a href="https://github.com/BekdauletBol/shoko#evaluation">evaluation results</a></p>
   </main>
 </div>
 
@@ -180,7 +185,22 @@ const SCEN = {pagination:"Pagination rewrite", coupon_none:"Coupon normalisation
   release_train_latency:"Release train: 3 commits, middle one is slow"};
 for (const [k,v] of Object.entries(SCEN)) $("#scenario").insertAdjacentHTML("beforeend", `<option value="${k}">${esc(v)}</option>`);
 
+// Recorded mode: on a static host (GitHub Pages) the page plays a recorded incident instead of calling the server.
+const REC = {on: new URLSearchParams(location.search).has("replay") || location.hostname.endsWith("github.io"), data: null, t0: 0, speed: 1};
+const recNow = () => (Date.now() - REC.t0) / 1000 * REC.speed;
+async function recorded(path) {
+  if (!REC.data) { REC.data = await (await fetch("replay.json")).json(); REC.t0 = Date.now(); }
+  const d = REC.data, t = recNow(), inc = d.incident, end = inc.events.at(-1).t, start = d.investigation_starts;
+  const shown = inc.events.filter(e => e.t + start <= t), done = shown.length === inc.events.length;
+  const deploys = d.status.deploys.filter(x => x.ts - d.t0 <= t);
+  if (path === "/api/status") return {...d.status, deploys, version: deploys[0]?.short, phase: t < start ? "breaking" : done ? "resolved-pending" : "investigating", incident: t < start ? null : inc.id, cooldown: 0};
+  if (path.startsWith("/api/metrics")) return {buckets: d.metrics.filter(b => b.t <= t && b.t > t - 180), now: Math.min(t, d.metrics.at(-1).t + 5)};
+  if (path.startsWith("/api/incidents/")) return {...inc, status: done ? inc.status : "running", result: done ? inc.result : null, events: shown.slice(+(path.split("since=")[1] || 0))};
+  throw new Error("This is a recording. Open the live demo to press buttons.");
+}
+
 async function api(path, opts={}) {
+  if (REC.on) return recorded(path);
   const r = await fetch(path, {headers:{"content-type":"application/json"}, ...opts});
   const j = await r.json().catch(()=>({}));
   if (!r.ok) throw new Error(j.detail || r.statusText);
@@ -263,6 +283,14 @@ function stepHTML(id, evs, incStatus){
   return `<li class="${cls}"><div class="step-h"><b>${esc(agentName(id))}</b>${usesLLM(id)?`<span class="chip ai">${esc(model||"LLM")}</span>`:`<span class="chip">tools only, no LLM</span>`}</div>${body}</li>`;
 }
 
+const PROBE = {breaks:"fix fails, healthy release answers", unexplained:"answer matches neither release", slow:"much slower than the healthy release", intended:"changed on purpose by the original commit"};
+function probesHTML(p){
+  if (!p) return "";
+  const rows = (p.samples||[]).map(s=>`<tr><td><code>${esc(s.request)}</code><br>${esc(s.why)}</td><td>${esc(s.healthy)}</td><td class="${s.verdict==="intended"?"":"no"}">${esc(s.candidate)}<br>${esc(PROBE[s.verdict]||s.verdict)}</td></tr>`).join("");
+  return `<p class="step-msg"><b>Beyond the recording: ${p.new} requests production never sent${p.asked>p.new?`, plus ${p.asked-p.new} more real ones`:""}.</b> ${p.bad ? `${p.bad} answered wrongly, so this patch only fits the recording.` : `The fix answers all of them like the healthy release${p.intended?`, except ${p.intended} that the original commit changed on purpose`:""}.`}</p>` +
+    (rows ? `<table><thead><tr><th>New request</th><th>Healthy release</th><th>With fix</th></tr></thead><tbody>${rows}</tbody></table>` : "");
+}
+
 function detailsFor(id, e){
   const x = e.data; if (!x) return "";
   if (id==="changes" && x.changes?.length) return x.changes.map(c=>`<details><summary>${esc(c.short)} — ${esc(c.message)} (${esc(c.author)})</summary><pre>${esc(c.diff)}</pre></details>`).join("");
@@ -273,7 +301,7 @@ function detailsFor(id, e){
      <div><span class="against">Against</span><ul>${(h.evidence_against||[]).map(t=>`<li>${esc(t)}</li>`).join("")||"<li>none found</li>"}</ul></div></div></div>`).join("");
   if (id==="repro" && x.probes?.length) return `<table><thead><tr><th>Release replayed (bisect)</th><th>Failed requests reproduced</th></tr></thead><tbody>${
      x.probes.map(p=>`<tr><td><code>${esc(p.short)}</code> ${esc(p.message||"")}</td><td class="${p.error||p.reproduced>=Math.max(2,Math.ceil((p.n||0)/4))?"no":"ok"}">${p.error?esc("did not start"):`${p.reproduced}/${p.n}`}</td></tr>`).join("")}</tbody></table>`;
-  if ((id==="verifier"||id==="repro") && x.samples?.length) return `<table><thead><tr><th>Request that failed in production</th><th>Production</th><th>Previous release</th><th>With fix</th></tr></thead><tbody>${
+  if ((id==="verifier"||id==="repro") && x.samples?.length) return probesHTML(x.probes) + `<table><thead><tr><th>Request that failed in production</th><th>Production</th><th>Previous release</th><th>With fix</th></tr></thead><tbody>${
      x.samples.map(s=>`<tr><td><code>${esc(s.request)}</code></td><td>${esc(s.production)}</td><td>${esc(s.previous_release)}</td><td class="${s.match?"ok":"no"}">${esc(s.candidate)}</td></tr>`).join("")}</tbody></table>`;
   return "";
 }
@@ -286,9 +314,9 @@ function renderVerdict(d){
     html = `<div class="verdict"><div class="seal ${stamped?"":"stamp"}" aria-label="Proven"><div>証拠<small>PROVEN</small></div></div>
       <h3>${esc(r.culprit.short)} “${esc(r.culprit.message)}” broke production.</h3>
       <p>${esc(r.fix.explanation||"")}</p>
-      <div class="facts"><div><b>${v.candidate_matches}/${v.replayed}</b>failed requests fixed</div><div><b>${v.regression_matches}/${v.regression_checked}</b>healthy requests unchanged</div><div><b>${esc(v.tests?.summary||"")}</b>test suite</div><div><b>${r.seconds}s</b>alert to proof</div></div>
+      <div class="facts"><div><b>${v.candidate_matches}/${v.replayed}</b>failed requests fixed</div><div><b>${v.regression_matches}/${v.regression_checked}</b>healthy requests unchanged</div>${v.probes?`<div><b>${v.probes.new}</b>new requests hold up</div>`:""}<div><b>${esc((v.tests?.summary||"").split(",")[0].split(" in ")[0])}</b>test suite</div><div><b>${r.seconds}s</b>alert to proof</div></div>
       <details open><summary>Proposed change: ${esc(r.fix.pr_title||"")}</summary><pre>${esc(r.fix.diff)}</pre></details>
-      <div class="actions">${approved?`<p><b>Approved and deployed.</b> Watch the failure line drop.</p>`:`<button class="btn approve" id="approveBtn">Approve and deploy the fix</button>`}</div></div>`;
+      <div class="actions">${approved?`<p><b>Approved and deployed.</b> Watch the failure line drop.</p>`:REC.on?`<p>In the live demo, a human now presses “Approve and deploy the fix”.</p>`:`<button class="btn approve" id="approveBtn">Approve and deploy the fix</button>`}</div></div>`;
     stamped = true;
   } else if (r.status==="external"){
     html = `<div class="verdict"><div class="seal grey"><div>外部<small>EXTERNAL</small></div></div><h3>The same requests fail on the previous release too.</h3><p>A deploy happened just before, but replay shows it isn't the cause. Shoko proposes no code change and points to the failing dependency instead.</p></div>`;
@@ -323,6 +351,17 @@ async function drawChart(){
   } catch(e) {}
 }
 
+if (REC.on) {
+  fetch("replay.json").then(r=>r.json()).then(d => {
+    $(".actions").hidden = true;
+    $("#recActions").innerHTML = `<button class="btn btn-break" id="again">Play again</button><button class="btn btn-quiet" id="fast">Play 4× faster</button><a class="btn btn-quiet" href="https://shoko-ssfc.onrender.com/">Open the live demo</a>`;
+    $(".hint").textContent = `Recording of a real run: ${d.title}, ${d.recorded_at}, ${d.where}. The live demo runs on free hosting and can take a minute to wake up.`;
+    $("#empty h2").textContent = "A recorded incident starts in a few seconds.";
+    $("#empty p").textContent = "Every step below happened in a real run and plays back at the speed it happened. Watch the red line on the left: that is the bad deploy.";
+    $("#again").onclick = () => { REC.t0 = Date.now(); REC.speed = 1; resetCase(true); };
+    $("#fast").onclick = () => { const t = recNow(); REC.speed = 4; REC.t0 = Date.now() - t / 4 * 1000; };
+  });
+}
 pollStatus(); drawChart();
 setInterval(pollStatus, 1500); setInterval(pollIncident, 800); setInterval(drawChart, 2500);
 </script>

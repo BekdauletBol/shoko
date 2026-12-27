@@ -1,12 +1,22 @@
-# Keeps the free Render instance of the live demo awake during judging
-# (free instances sleep after 15 minutes without traffic).
+# Keeps the free Render instance of the live demo awake during judging.
+# It sleeps after 15 minutes without traffic, and GitHub starts scheduled jobs late or not at all
+# (75 runs in 26 days for a 10-minute schedule), so each job keeps pinging until the next should start.
 name: keep demo awake
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 */5 * * *"
   workflow_dispatch:
+concurrency: { group: keepalive, cancel-in-progress: true }
 jobs:
   ping:
+    if: github.repository == 'BekdauletBol/shoko'
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
-      - run: curl -fsS --max-time 90 https://shoko-ssfc.onrender.com/api/status > /dev/null || true
+      - run: |
+          stop=$(date -d "2027-01-16" +%s)
+          for i in $(seq 34); do
+            [ "$(date +%s)" -gt "$stop" ] && exit 0
+            curl -fsS --max-time 90 https://shoko-ssfc.onrender.com/api/status > /dev/null && echo "awake" || echo "no answer"
+            sleep 600
+          done

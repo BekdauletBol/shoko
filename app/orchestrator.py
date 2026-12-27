@@ -391,7 +391,8 @@ class Orchestrator:
             inc.emit("verifier", "pass" if ok else "fail",
                      f'{"PROVEN" if ok else "Rejected"}: {rep.get("candidate_matches", 0)}/{len(failing)} failed requests now behave like the last healthy '
                      f'release, {rep.get("regression_matches", 0)}/{len(regression)} healthy requests unchanged, tests: {rep.get("tests", {}).get("summary", "-")}' +
-                     (f', {pr["asked"] - pr["bad"]}/{pr["asked"]} new requests hold up' if pr else ""),
+                     ("" if not pr else f', {pr["new"]} requests production never sent also hold up' if not pr["bad"] else
+                      f', but {pr["bad"]} further requests get wrong answers'),
                      rep)
             if ok:
                 result.update({"status": "proven", "fix": {"strategy": strategy, "diff": diff[:6000], "pr_title": f.get("pr_title"),
