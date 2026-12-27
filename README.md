@@ -8,7 +8,7 @@
 
 - **Watch a run now, no waiting:** https://bekdauletbol.github.io/shoko/ plays back a recorded investigation.
 - **Live demo:** https://shoko-ssfc.onrender.com. Press **Deploy a bad change** and watch the agents work. (Free hosting: the first load can take about a minute to wake up, and an investigation about a minute or two on its 0.1 CPU.)
-- **Video (2:43):** https://youtu.be/l7s4ZS7Y4bQ (recorded 2 December, before the neighbour probes)
+- **Video (2:38):** https://youtu.be/2ZdGYcl7v-s (27 December: a real run with Gemini, and a patch that passes the replay but is rejected)
 
 ## Why
 
